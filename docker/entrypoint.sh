@@ -12,6 +12,8 @@
 #   autre    passé tel quel à manage.py (ex. `inviter`, `charger_demo`)
 # gunicorn n'écrit aucun journal d'accès : les URL portent des jetons (iCal,
 # invitation, réinitialisation) ; le journal d'accès est celui de Caddy, filtré.
+# Pas de socket de contrôle (gunicornc inutilisé) : par défaut sous $HOME,
+# en lecture seule dans le conteneur (erreur au journal à chaque démarrage).
 set -eu
 
 case "${1:-web}" in
@@ -25,6 +27,7 @@ web)
         --bind 0.0.0.0:8000 \
         --workers "${COPRONOME_GUNICORN_WORKERS:-2}" \
         --worker-tmp-dir /dev/shm \
+        --no-control-socket \
         --error-logfile -
     ;;
 rappels)
