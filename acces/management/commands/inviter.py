@@ -2,6 +2,9 @@
 
 manage.py inviter <email> <role> [--batiment "Bâtiment A"] [--url https://copro.example.org]
 Sans --url : l'adresse publique de l'instance (COPRONOME_URL_PUBLIQUE).
+--premier-president : amorçage d'une instance par le canal d'exploitation —
+rôle `president` seulement, et seulement tant qu'aucun président actif
+n'existe ; ensuite, le président invite depuis l'application.
 """
 
 from django.conf import settings
@@ -9,7 +12,7 @@ from django.core.mail import send_mail
 from django.core.management.base import BaseCommand, CommandError
 from django.urls import reverse
 
-from acces.models import Invitation, Role
+from acces.models import Affectation, Invitation, Role
 from copro.identite import espace, expediteur, nom_affiche, pied_de_mail
 from copro.models import Batiment
 
@@ -22,8 +25,18 @@ class Command(BaseCommand):
         parser.add_argument("role", choices=Role.values)
         parser.add_argument("--batiment", help="Nom du bâtiment ; absent = toute la copropriété")
         parser.add_argument("--url", help="Adresse publique de l'instance (défaut : COPRONOME_URL_PUBLIQUE)")
+        parser.add_argument(
+            "--premier-president",
+            action="store_true",
+            help="Amorçage : rôle président seulement, refusé si un président actif existe",
+        )
 
-    def handle(self, email, role, batiment=None, url=None, **options):
+    def handle(self, email, role, batiment=None, url=None, premier_president=False, **options):
+        if premier_president:
+            if role != Role.PRESIDENT:
+                raise CommandError("Amorçage : seul le rôle président peut être invité par ce canal.")
+            if Affectation.objects.filter(role=Role.PRESIDENT, utilisateur__is_active=True).exists():
+                raise CommandError("Un président actif existe déjà : invitez depuis l'application.")
         url = url or settings.URL_PUBLIQUE or "http://localhost:8000"
         bat = None
         if batiment:

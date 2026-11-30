@@ -7,7 +7,7 @@ import pytest
 from allauth.mfa.models import Authenticator
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
 from django.utils import timezone
 
@@ -209,6 +209,36 @@ def test_invitation_lien_vers_l_adresse_publique_par_defaut(settings, demo):
     call_command("inviter", "x@example.org", Role.PRESIDENT)
     assert "https://les-tilleuls.copro.example.org/" in mail.outbox[0].body
     assert "localhost" not in mail.outbox[0].body
+
+
+def test_premier_president_invite_tant_qu_aucun_president_actif():
+    call_command("inviter", "--premier-president", "p@example.org", Role.PRESIDENT)
+    assert Invitation.objects.get().role == Role.PRESIDENT
+    assert len(mail.outbox) == 1
+
+
+@pytest.mark.parametrize("role", [r for r in Role.values if r != Role.PRESIDENT])
+def test_premier_president_refuse_tout_autre_role(role):
+    with pytest.raises(CommandError, match="président"):
+        call_command("inviter", "--premier-president", "x@example.org", role)
+    assert not Invitation.objects.exists()
+    assert mail.outbox == []
+
+
+def test_premier_president_refuse_si_un_president_actif_existe():
+    _compte("deja-president@example.org", Role.PRESIDENT)
+    with pytest.raises(CommandError, match="depuis l'application"):
+        call_command("inviter", "--premier-president", "autre@example.org", Role.PRESIDENT)
+    assert not Invitation.objects.exists()
+    assert mail.outbox == []
+
+
+def test_premier_president_ignore_un_president_desactive():
+    ancien = _compte("ancien@example.org", Role.PRESIDENT)
+    ancien.is_active = False
+    ancien.save()
+    call_command("inviter", "--premier-president", "nouveau@example.org", Role.PRESIDENT)
+    assert Invitation.objects.get().email == "nouveau@example.org"
 
 
 def test_invitation_cree_le_compte_une_seule_fois(client, demo):
