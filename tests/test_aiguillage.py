@@ -253,3 +253,67 @@ def test_deployer_instance_exige_le_cluster(lancer, registre_pose):
     assert res.returncode == 2
     assert "cluster absent" in res.stderr
     assert appels == []
+
+
+@pytest.fixture
+def instance_creee(tmp_path):
+    env = tmp_path / "donnees" / "instances" / ID / "instance.env"
+    env.parent.mkdir(parents=True)
+    env.write_text(f"COPRONOME_INSTANCE_ID={ID}\n")
+    return env
+
+
+def test_inviter_transmet_adresse_et_role(lancer, instance_creee):
+    res, appels = lancer(f"inviter {ID}", "president@example.org president\n")
+    assert res.returncode == 0, res.stderr
+    assert appels == [
+        f"docker compose -f {DEPOT}/compose.yaml -p copronome-{ID} --env-file {instance_creee} "
+        "exec -T app /app/docker/entrypoint.sh inviter president@example.org president"
+    ]
+
+
+def test_inviter_roles_du_modele():
+    from acces.models import Role
+
+    texte = AIGUILLAGE.read_text()
+    ligne = next(ligne for ligne in texte.splitlines() if ligne.strip().startswith("admin | president"))
+    assert sorted(r.strip() for r in ligne.split(")")[0].split("|")) == sorted(Role.values)
+
+
+@pytest.mark.parametrize(
+    "entree",
+    [
+        "",
+        "president@example.org",  # rôle manquant
+        "president@example.org tresorier",  # rôle inconnu
+        "president@example.org president encore",
+        "president@example.org president\ncoproprietaire@example.org coproprietaire\n",
+        "pas-une-adresse president",
+        "a@b president",  # domaine sans point
+        "$(reboot)@example.org president",
+        "x;id@example.org president",
+        "a@example.org`id` president",
+        "a@example.org president\x00",
+        "a" * 65 + "@example.org president",
+        "a@" + "b" * 330 + ".org president",  # entrée trop longue
+    ],
+)
+def test_inviter_entree_refusee_sans_appel(lancer, instance_creee, entree):
+    res, appels = lancer(f"inviter {ID}", entree)
+    assert res.returncode == 2
+    assert "refusé" in res.stderr
+    assert appels == []
+
+
+@pytest.mark.parametrize("commande", ["inviter", "inviter i-tilleuls", f"inviter {ID} president"])
+def test_inviter_commande_refusee(lancer, instance_creee, commande):
+    res, appels = lancer(commande, "president@example.org president\n")
+    assert res.returncode == 2
+    assert appels == []
+
+
+def test_inviter_exige_l_instance(lancer):
+    res, appels = lancer(f"inviter {ID}", "president@example.org president\n")
+    assert res.returncode == 2
+    assert "absente" in res.stderr
+    assert appels == []

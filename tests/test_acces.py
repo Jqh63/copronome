@@ -204,6 +204,13 @@ def test_reinitialisation_pour_adresse_inconnue_n_envoie_rien(client):
 
 
 # Invitations
+def test_invitation_lien_vers_l_adresse_publique_par_defaut(settings, demo):
+    settings.URL_PUBLIQUE = "https://les-tilleuls.copro.example.org"
+    call_command("inviter", "x@example.org", Role.PRESIDENT)
+    assert "https://les-tilleuls.copro.example.org/" in mail.outbox[0].body
+    assert "localhost" not in mail.outbox[0].body
+
+
 def test_invitation_cree_le_compte_une_seule_fois(client, demo):
     call_command("inviter", "Nouveau@example.org", Role.MEMBRE_CS, "--url", "https://copro.example.org")
     assert len(mail.outbox) == 1

@@ -1,8 +1,10 @@
 """Crée une invitation et envoie le lien par mail (le jeton n'est jamais stocké).
 
 manage.py inviter <email> <role> [--batiment "Bâtiment A"] [--url https://copro.example.org]
+Sans --url : l'adresse publique de l'instance (COPRONOME_URL_PUBLIQUE).
 """
 
+from django.conf import settings
 from django.core.mail import send_mail
 from django.core.management.base import BaseCommand, CommandError
 from django.urls import reverse
@@ -19,9 +21,10 @@ class Command(BaseCommand):
         parser.add_argument("email")
         parser.add_argument("role", choices=Role.values)
         parser.add_argument("--batiment", help="Nom du bâtiment ; absent = toute la copropriété")
-        parser.add_argument("--url", default="http://localhost:8000", help="Adresse publique de l'instance")
+        parser.add_argument("--url", help="Adresse publique de l'instance (défaut : COPRONOME_URL_PUBLIQUE)")
 
-    def handle(self, email, role, batiment=None, url="", **options):
+    def handle(self, email, role, batiment=None, url=None, **options):
+        url = url or settings.URL_PUBLIQUE or "http://localhost:8000"
         bat = None
         if batiment:
             bat = Batiment.objects.filter(nom=batiment).first()

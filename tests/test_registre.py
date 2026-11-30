@@ -107,3 +107,36 @@ def test_cli_verifier(tmp_path, capsys):
     assert "TOML illisible" in capsys.readouterr().err
     assert r.main(["verifier", str(tmp_path / "absent.toml")]) == 1
     assert r.main([]) == 2
+
+
+MAIL = {"relais": "smtp.example.net", "port": 587, "expediteur": "notifications@copro.example.org"}
+
+
+def test_mail_facultatif():
+    assert r.valider(donnees(instance())).mail is None
+
+
+def test_mail_valide():
+    reg = r.valider(donnees(instance(), mail=MAIL))
+    assert reg.mail == r.Mail(**MAIL)
+    sous_domaine = MAIL | {"expediteur": "ne-pas-repondre@notifications.copro.example.org"}
+    assert r.valider(donnees(instance(), mail=sous_domaine)).mail.expediteur.endswith(".copro.example.org")
+
+
+@pytest.mark.parametrize(
+    "mail, motif",
+    [
+        (MAIL | {"expediteur": "x@example.org"}, "hors du domaine"),
+        (MAIL | {"expediteur": "x@evilcopro.example.org"}, "hors du domaine"),
+        (MAIL | {"expediteur": "Copro <x@copro.example.org>"}, "adresse simple"),
+        (MAIL | {"port": 465}, "port"),
+        (MAIL | {"port": "587"}, "port"),
+        (MAIL | {"port": True}, "port"),
+        (MAIL | {"relais": "smtp example"}, "relais"),
+        (MAIL | {"mot_de_passe": "x"}, "clé inconnue"),
+        ({k: v for k, v in MAIL.items() if k != "relais"}, "relais"),
+        ("smtp.example.net", "table"),
+    ],
+)
+def test_mail_invalide(mail, motif):
+    assert any(motif in e for e in erreurs(donnees(instance(), mail=mail)))

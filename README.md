@@ -119,6 +119,22 @@ ssh <alias> deployer-frontal                      # Caddyfile depuis le registre
 ssh <alias> deployer-instance <id> <sha256>       # instance active à ghcr.io/jqh63/copronome@sha256:<sha256>
 ```
 
+Route de l'app, hors verrou :
+
+```bash
+echo "<adresse> <rôle>" | ssh <alias> inviter <id>   # invitation envoyée par l'instance démarrée
+```
+
+L'adresse ne passe pas la ligne de commande du canal (`@`, `.`) : elle arrive sur l'entrée standard, une ligne de 320 caractères au plus, ASCII imprimable, validée avec le rôle (`admin`, `president`, `membre_cs`, `controleur`, `syndic_non_pro`, `syndic`, `coproprietaire`) avant le `docker compose exec`. Le lien pointe vers l'adresse publique de l'instance (`COPRONOME_URL_PUBLIQUE`, défaut de `manage.py inviter` sans `--url`).
+
+**Mail.** La table `[mail]` du registre (relais, port STARTTLS 587 ou 2587, adresse d'expédition dans le domaine du registre) est recopiée par `creer` dans chaque `instance.env` (`COPRONOME_EMAIL_HOST`, `_PORT`, `_FROM`) ; l'app ajoute le nom affiché « <copropriété> via Copronome ». L'identifiant SMTP, propre à chaque instance et révocable, est un secret : l'administrateur le saisit sur le serveur, jamais par le canal, puis relance `deployer-instance` pour que l'app relise son environnement :
+
+```bash
+cd /opt/copronome/serveur/code && sudo python3 -E -s -m exploitation.mail poser /srv/copronome/instances/<id>/instance.env
+```
+
+Le mot de passe est lu sans écho et n'est jamais affiché. Les valeurs sont limitées à `A-Z a-z 0-9 . _ @ + : / = -`, parce que compose interprète le fichier. `creer` conserve les deux clés quand il recalcule le fichier.
+
 `deployer-instance` crée ou recale `instance.env` (`exploitation.creer`), provisionne rôles et base (le SQL passe à `psql` par l'entrée standard), tire l'image au digest donné et démarre l'instance sans construire d'image (`COPRONOME_IMAGE`, `--no-build`). Sur le serveur, le registre vit dans `/etc/copronome/`, les instances et le cluster sous `/srv/copronome/instances/`, le Caddyfile sous `/srv/copronome/frontal/`. Le frontal demande ses certificats dès son démarrage : ne le déployer qu'une fois le DNS en place.
 
 Modèle de confiance : `aiguillage.sh`, le code d'exploitation (`exploitation/*.py`, stdlib seulement) et les fichiers compose qu'il lance sont copiés sous `/opt/copronome/serveur/` par `amorcer.sh`, donc par l'administrateur ; aucune route ne les remplace. Les mettre à jour, c'est rejouer `amorcer.sh` depuis un commit plus récent. Le client du canal choisit seulement le registre, qui est validé, et le digest de l'image de l'app, qui tourne sans privilège (`read_only`, `cap_drop: ALL`, `no-new-privileges`). Une route qui installerait du code depuis un commit choisi par le client rendrait root sur le serveur quiconque peut fusionner dans ce dépôt. Le banc `tests/test_aiguillage.py` vérifie les refus et l'enchaînement de chaque route d'écriture, avec le vrai code d'exploitation et un faux `docker`.
