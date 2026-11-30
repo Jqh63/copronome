@@ -121,3 +121,15 @@ def test_page_identite_valide_le_code_insee(client):
     reponse = client.post(reverse("identite"), CHAMPS_PAGE | {"code_insee": "63000x"})
     assert reponse.status_code == 400
     assert Copropriete.courante() is None
+
+
+def test_sans_identite_l_invitation_ne_repete_pas_le_produit():
+    """Signalé au 1er envoi réel (2026-11-30) : « l'espace de Copronome, géré
+    avec Copronome ». Sans identité saisie, le produit n'est nommé qu'une fois
+    par phrase."""
+    call_command("inviter", "x@example.org", Role.PRESIDENT)
+    (message,) = mail.outbox
+    assert "Copronome, géré avec Copronome" not in message.body
+    assert "Copronome, espace géré avec Copronome" not in message.body
+    assert "Vous êtes invité·e sur Copronome (" in message.body
+    assert "-- \nCopronome\n" in message.body
