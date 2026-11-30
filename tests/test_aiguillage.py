@@ -172,6 +172,30 @@ def test_registre_invalide_ne_remplace_rien(lancer, registre_pose, contenu):
     assert appels == []
 
 
+@pytest.mark.parametrize(
+    "contenu",
+    [
+        REGISTRE.replace("copro.example.org", "piege.example.org"),
+        REGISTRE + '\n[mail]\nrelais = "smtp.piege.example"\nport = 587\nexpediteur = "n@copro.example.org"',
+    ],
+)
+def test_registre_domaine_et_mail_figes(lancer, registre_pose, contenu):
+    """(C) : une fois une instance au registre, ni `domaine` ni `[mail]` ne changent par le canal."""
+    res, _ = lancer("registre-poser", contenu)
+    assert res.returncode == 2
+    assert "figé" in res.stderr
+    assert registre_pose.read_text() == REGISTRE
+    assert [f.name for f in registre_pose.parent.iterdir()] == ["registre.toml"]
+
+
+def test_registre_instance_ajoutee_posee(lancer, registre_pose):
+    ajout = REGISTRE + '\n[[instance]]\nid = "i0c0c0c0c0c0c"\nslug = "les-pins"\nnom = "Les Pins"\n'
+    ajout += 'commune = "Riom"\netat = "active"\n'
+    res, _ = lancer("registre-poser", ajout)
+    assert res.returncode == 0, res.stderr
+    assert registre_pose.read_text() == ajout
+
+
 def test_ecriture_refusee_sans_registre(lancer):
     for route in ("deployer-base", "deployer-frontal", f"deployer-instance {ID} {DIGEST}"):
         res, appels = lancer(route)

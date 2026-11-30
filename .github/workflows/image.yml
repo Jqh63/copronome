@@ -1,10 +1,13 @@
 name: Image
 
 # Construit l'image de l'app et la publie sur GHCR (paquet public, comme le
-# dépôt) : ghcr.io/jqh63/copronome:sha-<7 premiers caractères du commit>.
-# Un tag par commit de main, jamais réécrit : le tag désigne son code par
-# construction, sans version à bumper. Le déploiement épingle un tag (et son
-# digest) côté hébergeur ; rien ici ne déploie.
+# dépôt) : ghcr.io/jqh63/copronome:sha-<SHA complet du commit, 40 caractères>.
+# Un tag par commit, jamais réécrit : le tag désigne son code par
+# construction, sans version à bumper. Le serveur résout le tag du commit de
+# `main` approuvé par l'ack OMV et refuse tout commit hors de `main` (un
+# `workflow_dispatch` sur une branche publie sous son propre tag, inutilisable :
+# ADR knowledge-base `2026-11-30-vps-copronome-par-ack-omv` § 5). Rien ici ne
+# déploie. Les tags `sha-<7>` antérieurs au 2026-11-30 restent publiés.
 
 on:
   workflow_dispatch:
@@ -28,7 +31,7 @@ jobs:
 
       - name: Tag de l'image
         id: meta
-        run: echo "image=ghcr.io/jqh63/copronome:sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        run: echo "image=ghcr.io/jqh63/copronome:sha-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Connexion à GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

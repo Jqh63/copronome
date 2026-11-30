@@ -140,3 +140,62 @@ def test_mail_valide():
 )
 def test_mail_invalide(mail, motif):
     assert any(motif in e for e in erreurs(donnees(instance(), mail=mail)))
+
+
+# (E) fullmatch : `$` de re.match accepte un saut de ligne final, qui finirait
+# dans un nom Postgres, un Caddyfile ou un en-tête de mail.
+@pytest.mark.parametrize(
+    "d, motif",
+    [
+        (donnees(instance(id="iaaaa0000bbbb\n")), "identifiant"),
+        (donnees(instance(slug="les-tilleuls\n")), "slug"),
+        (donnees(instance(), domaine="copro.example.org\n"), "domaine"),
+        (donnees(instance(), mail=MAIL | {"relais": "smtp.example.net\n"}), "relais"),
+        (donnees(instance(), mail=MAIL | {"expediteur": "n@copro.example.org\n"}), "expediteur"),
+    ],
+)
+def test_saut_de_ligne_final_refuse(d, motif):
+    assert any(motif in e for e in erreurs(d))
+
+
+# (C) ADR 2026-11-30-vps-copronome-par-ack-omv : une fois une instance créée,
+# `domaine` et `[mail]` ne changent plus par le canal (liens d'invitation).
+def test_figes_registre_sans_instance_libre():
+    ancien = r.valider(donnees())
+    assert r.ecarts_figes(ancien, r.valider(donnees(instance(), domaine="autre.example.org"))) == []
+
+
+def test_figes_ajout_d_instance_admis():
+    ancien = r.valider(donnees(instance(), mail=MAIL))
+    autre = instance(id="ibbbb1111cccc", slug="le-parc")
+    assert r.ecarts_figes(ancien, r.valider(donnees(instance(), autre, mail=MAIL))) == []
+
+
+@pytest.mark.parametrize(
+    "racine, motif",
+    [
+        ({"domaine": "autre.example.org", "mail": MAIL | {"expediteur": "n@autre.example.org"}}, "domaine"),
+        ({"mail": MAIL | {"relais": "smtp.piege.example"}}, "mail"),
+        ({"mail": MAIL | {"expediteur": "autre@copro.example.org"}}, "mail"),
+        ({"mail": MAIL | {"port": 2587}}, "mail"),
+        ({"mail": None}, "mail"),  # [mail] retirée
+    ],
+)
+def test_figes_domaine_et_mail_refuses(racine, motif):
+    ancien = r.valider(donnees(instance(), mail=MAIL))
+    nouveau = r.valider(donnees(instance(), **racine))
+    assert any(motif in e for e in r.ecarts_figes(ancien, nouveau))
+
+
+def test_figes_mail_ajoute_refuse():
+    ancien = r.valider(donnees(instance()))
+    assert any("mail" in e for e in r.ecarts_figes(ancien, r.valider(donnees(instance(), mail=MAIL))))
+
+
+def test_cli_comparer(tmp_path, capsys):
+    ancien, nouveau = tmp_path / "a.toml", tmp_path / "n.toml"
+    ancien.write_text(EXEMPLE.read_text())
+    nouveau.write_text(EXEMPLE.read_text().replace('relais = "', 'relais = "piege.'))
+    assert r.main(["comparer", str(ancien), str(ancien)]) == 0
+    assert r.main(["comparer", str(ancien), str(nouveau)]) == 1
+    assert "[mail]" in capsys.readouterr().err
