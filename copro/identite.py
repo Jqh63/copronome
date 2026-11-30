@@ -26,14 +26,19 @@ def expediteur():
     return formataddr((nom, adresse))
 
 
+def espace(copropriete=None):
+    """« l'espace de <copro>, géré avec Copronome », ou « Copronome » seul tant
+    que l'identité n'est pas saisie (pas de « Copronome, géré avec Copronome »)."""
+    copropriete = copropriete or Copropriete.courante()
+    return f"l'espace de {copropriete}, géré avec {PRODUIT}" if copropriete else PRODUIT
+
+
 def pied_de_mail(copropriete=None):
     """Pied commun à tous les mails de l'instance (invitation, rappels, allauth) :
     qui écrit, et la règle qui rend un hameçonnage reconnaissable."""
-    return (
-        "-- \n"
-        f"{nom_affiche(copropriete)}, espace géré avec {PRODUIT}\n"
-        "Nous ne vous demandons jamais votre mot de passe par mail.\n"
-    )
+    copropriete = copropriete or Copropriete.courante()
+    signature = f"{copropriete}, espace géré avec {PRODUIT}" if copropriete else PRODUIT
+    return f"-- \n{signature}\nNous ne vous demandons jamais votre mot de passe par mail.\n"
 
 
 def contexte(request):
