@@ -122,10 +122,10 @@ ssh <alias> deployer-instance <id> <sha256>       # instance active à ghcr.io/j
 Route de l'app, hors verrou :
 
 ```bash
-echo "<adresse> <rôle>" | ssh <alias> inviter <id>   # invitation envoyée par l'instance démarrée
+echo "<adresse> president" | ssh <alias> inviter <id>   # premier président, invité par l'instance démarrée
 ```
 
-L'adresse ne passe pas la ligne de commande du canal (`@`, `.`) : elle arrive sur l'entrée standard, une ligne de 320 caractères au plus, ASCII imprimable, validée avec le rôle (`admin`, `president`, `membre_cs`, `controleur`, `syndic_non_pro`, `syndic`, `coproprietaire`) avant le `docker compose exec`. Le lien pointe vers l'adresse publique de l'instance (`COPRONOME_URL_PUBLIQUE`, défaut de `manage.py inviter` sans `--url`).
+L'adresse ne passe pas la ligne de commande du canal (`@`, `.`) : elle arrive sur l'entrée standard, une ligne de 320 caractères au plus, ASCII imprimable, validée avec le rôle avant le `docker compose exec`. La route n'amorce que le **premier président** : rôle `president` seul, et `manage.py inviter --premier-president` refuse dès qu'un président actif existe ; ensuite le président invite les autres comptes depuis l'application. Le lien pointe vers l'adresse publique de l'instance (`COPRONOME_URL_PUBLIQUE`, défaut de `manage.py inviter` sans `--url`).
 
 **Mail.** La table `[mail]` du registre (relais, port STARTTLS 587 ou 2587, adresse d'expédition dans le domaine du registre) est recopiée par `creer` dans chaque `instance.env` (`COPRONOME_EMAIL_HOST`, `_PORT`, `_FROM`) ; l'app ajoute le nom affiché « <copropriété> via Copronome ». L'identifiant SMTP, propre à chaque instance et révocable, est un secret : l'administrateur le saisit sur le serveur, jamais par le canal, puis relance `deployer-instance` pour que l'app relise son environnement :
 

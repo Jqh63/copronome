@@ -268,16 +268,18 @@ def test_inviter_transmet_adresse_et_role(lancer, instance_creee):
     assert res.returncode == 0, res.stderr
     assert appels == [
         f"docker compose -f {DEPOT}/compose.yaml -p copronome-{ID} --env-file {instance_creee} "
-        "exec -T app /app/docker/entrypoint.sh inviter president@example.org president"
+        "exec -T app /app/docker/entrypoint.sh inviter --premier-president president@example.org president"
     ]
 
 
-def test_inviter_roles_du_modele():
-    from acces.models import Role
-
-    texte = AIGUILLAGE.read_text()
-    ligne = next(ligne for ligne in texte.splitlines() if ligne.strip().startswith("admin | president"))
-    assert sorted(r.strip() for r in ligne.split(")")[0].split("|")) == sorted(Role.values)
+@pytest.mark.parametrize(
+    "role", ["admin", "membre_cs", "controleur", "syndic_non_pro", "syndic", "coproprietaire"]
+)
+def test_inviter_refuse_tout_role_autre_que_president(lancer, instance_creee, role):
+    res, appels = lancer(f"inviter {ID}", f"x@example.org {role}\n")
+    assert res.returncode == 2
+    assert "rôle invalide" in res.stderr
+    assert appels == []
 
 
 @pytest.mark.parametrize(
