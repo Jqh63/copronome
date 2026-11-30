@@ -40,7 +40,8 @@ x-env: &env
 
 x-app: &app
   build: .
-  image: copronome:local
+  # Sur un serveur : image publiée, épinglée par digest (aiguillage.sh, --no-build).
+  image: ${COPRONOME_IMAGE:-copronome:local}
   restart: unless-stopped
   read_only: true
   tmpfs: [/tmp]

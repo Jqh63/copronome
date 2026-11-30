@@ -108,7 +108,20 @@ sudo bash exploitation/serveur/amorcer.sh <clé-publique-du-canal.pub>
 
 `amorcer.sh` installe Docker (paquets Debian : `docker-cli`, seulement recommandé par `docker.io`, et `docker compose`) et `age`, et active les mises à jour de sécurité automatiques, sans redémarrage. Il pose aussi un pare-feu nftables (entrées 22, 80 et 443 seulement), dans une table à lui sans `flush ruleset`, pour qu'un rechargement n'efface pas les règles de Docker. Il passe SSH en clés seules, sans connexion root, ajoute 1 Go de swap et borne les journaux : 10 Mo × 3 par conteneur, 200 Mo pour le journal système. Il est rejouable. Avant de modifier quoi que ce soit, il refuse de tourner si l'administrateur qui le lance n'a pas de clé SSH, car couper les mots de passe l'enfermerait dehors.
 
-Il crée enfin le compte `deploiement`. Sa clé (`restrict`, commande forcée) ne peut lancer que `exploitation/serveur/aiguillage.sh`, installé sous `/opt/copronome/serveur/` et exécuté en root par une règle sudoers sans argument. La commande demandée par le client n'est comparée qu'à une liste blanche : une ligne, caractères `a-z 0-9 -` seulement, chaque argument validé. Chaque appel est journalisé (`journalctl -t copronome-aiguillage`). Les routes sont pour l'instant en lecture seule : `aide`, `etat`, `journaux <conteneur> [100|500|2000]`, `maj-en-attente`, `empreintes`. Le banc `tests/test_aiguillage.py` vérifie les refus.
+Il crée enfin le compte `deploiement`. Sa clé (`restrict`, commande forcée) ne peut lancer que `exploitation/serveur/aiguillage.sh`, installé sous `/opt/copronome/serveur/` et exécuté en root par une règle sudoers sans argument. La commande demandée par le client n'est comparée qu'à une liste blanche : une ligne, caractères `a-z 0-9 -` seulement, chaque argument validé. Chaque appel est journalisé (`journalctl -t copronome-aiguillage`). Routes de lecture : `aide`, `etat`, `journaux <conteneur> [100|500|2000]`, `maj-en-attente`, `empreintes` (SHA-256 de tout ce qu'`amorcer.sh` a installé, à comparer au dépôt).
+
+Routes d'écriture, une à la fois (verrou) :
+
+```bash
+ssh <alias> registre-poser < registre.toml        # vérifié (registre verifier) avant d'être posé, 64 Kio au plus
+ssh <alias> deployer-base                         # pg_hba depuis le registre, cluster démarré, pg_hba relu
+ssh <alias> deployer-frontal                      # Caddyfile depuis le registre, frontal démarré et rechargé
+ssh <alias> deployer-instance <id> <sha256>       # instance active à ghcr.io/jqh63/copronome@sha256:<sha256>
+```
+
+`deployer-instance` crée ou recale `instance.env` (`exploitation.creer`), provisionne rôles et base (le SQL passe à `psql` par l'entrée standard), tire l'image au digest donné et démarre l'instance sans construire d'image (`COPRONOME_IMAGE`, `--no-build`). Sur le serveur, le registre vit dans `/etc/copronome/`, les instances et le cluster sous `/srv/copronome/instances/`, le Caddyfile sous `/srv/copronome/frontal/`. Le frontal demande ses certificats dès son démarrage : ne le déployer qu'une fois le DNS en place.
+
+Modèle de confiance : `aiguillage.sh`, le code d'exploitation (`exploitation/*.py`, stdlib seulement) et les fichiers compose qu'il lance sont copiés sous `/opt/copronome/serveur/` par `amorcer.sh`, donc par l'administrateur ; aucune route ne les remplace. Les mettre à jour, c'est rejouer `amorcer.sh` depuis un commit plus récent. Le client du canal choisit seulement le registre, qui est validé, et le digest de l'image de l'app, qui tourne sans privilège (`read_only`, `cap_drop: ALL`, `no-new-privileges`). Une route qui installerait du code depuis un commit choisi par le client rendrait root sur le serveur quiconque peut fusionner dans ce dépôt. Le banc `tests/test_aiguillage.py` vérifie les refus et l'enchaînement de chaque route d'écriture, avec le vrai code d'exploitation et un faux `docker`.
 
 ## Contribuer : aucun secret, aucune donnée réelle
 

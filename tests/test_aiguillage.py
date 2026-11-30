@@ -1,7 +1,8 @@
 """Commande forcée du canal d'exploitation : liste blanche, arguments validés.
 
 Les commandes système (docker, apt, logger…) sont de faux binaires sur le PATH
-qui notent leurs arguments ; le script tourne sans root.
+qui notent leurs arguments ; le script tourne sans root. Les routes d'écriture
+lancent le vrai code d'exploitation du dépôt (registre, creer, postgres).
 """
 
 import stat
@@ -10,8 +11,28 @@ from pathlib import Path
 
 import pytest
 
-AIGUILLAGE = Path(__file__).resolve().parent.parent / "exploitation" / "serveur" / "aiguillage.sh"
+DEPOT = Path(__file__).resolve().parent.parent
+AIGUILLAGE = DEPOT / "exploitation" / "serveur" / "aiguillage.sh"
 FAUX = ["docker", "logger", "uptime", "free", "df", "apt", "sha256sum"]
+ID = "i3f9a0c1d2e4b"
+DIGEST = "0123456789abcdef" * 4
+REGISTRE = f"""version = 1
+domaine = "copro.example.org"
+
+[[instance]]
+id = "{ID}"
+slug = "les-tilleuls"
+nom = "Les Tilleuls"
+commune = "Clermont-Ferrand"
+etat = "active"
+
+[[instance]]
+id = "i7b20e5f61a08"
+slug = "le-parc"
+nom = "Le Parc"
+commune = "Vichy"
+etat = "suspendue"
+"""
 
 
 @pytest.fixture
@@ -23,13 +44,21 @@ def lancer(tmp_path):
     for nom in FAUX:
         faux = bin_dir / nom
         cible = journal if nom == "logger" else trace
-        faux.write_text(f'#!/bin/sh\necho "{nom} $*" >> "{cible}"\n')
+        script = f'#!/bin/sh\necho "{nom} $*" >> "{cible}"\n'
+        if nom == "docker":
+            # `docker exec -i … psql` : garde le SQL reçu sur l'entrée standard.
+            script += f'[ "$1 $2" = "exec -i" ] && cat >> "{tmp_path / "psql"}"\nexit 0\n'
+        faux.write_text(script)
         faux.chmod(faux.stat().st_mode | stat.S_IXUSR)
 
-    def _lancer(commande):
+    def _lancer(commande, entree=""):
         env = {
             "PATH": f"{bin_dir}:/usr/bin:/bin",
-            "COPRONOME_SERVEUR_DIR": str(tmp_path),
+            "COPRONOME_SERVEUR_DIR": str(tmp_path / "serveur"),
+            "COPRONOME_CODE_DIR": str(DEPOT),
+            "COPRONOME_CONF_DIR": str(tmp_path / "conf"),
+            "COPRONOME_DONNEES_DIR": str(tmp_path / "donnees"),
+            "COPRONOME_VERROU": str(tmp_path / "verrou"),
         }
         if commande is not None:
             env["SSH_ORIGINAL_COMMAND"] = commande
@@ -37,9 +66,10 @@ def lancer(tmp_path):
         res = subprocess.run(  # noqa: S603
             ["/bin/bash", str(AIGUILLAGE)],
             env=env,
+            input=entree,
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=30,
         )
         appels = trace.read_text().splitlines() if trace.exists() else []
         _lancer.journal = journal.read_text() if journal.exists() else ""
@@ -90,6 +120,14 @@ def test_etat_lit_sans_ecrire(lancer):
         "etat --all",
         "ETAT",
         "x" * 121,
+        "registre-poser encore",
+        "deployer-base maintenant",
+        "deployer-instance",
+        f"deployer-instance {ID}",
+        f"deployer-instance {ID} {DIGEST[:-1]}",  # digest tronqué
+        f"deployer-instance {ID} {DIGEST}0",
+        f"deployer-instance i-tilleuls {DIGEST}",  # forme d'identifiant
+        f"deployer-instance {ID} {DIGEST} encore",
     ],
 )
 def test_refus_sans_aucun_appel(lancer, commande):
@@ -98,3 +136,120 @@ def test_refus_sans_aucun_appel(lancer, commande):
     assert "refusé" in res.stderr
     assert appels == []
     assert "REFUS" in lancer.journal
+
+
+@pytest.fixture
+def registre_pose(lancer, tmp_path):
+    res, appels = lancer("registre-poser", REGISTRE)
+    assert res.returncode == 0, res.stderr
+    assert [a.split()[0] for a in appels] == ["sha256sum"]  # empreinte affichée
+    (tmp_path / "trace").unlink()
+    return tmp_path / "conf" / "registre.toml"
+
+
+def test_registre_pose_apres_verification(registre_pose):
+    assert registre_pose.read_text() == REGISTRE
+    assert stat.S_IMODE(registre_pose.stat().st_mode) == 0o600
+    assert [f.name for f in registre_pose.parent.iterdir()] == ["registre.toml"]
+
+
+@pytest.mark.parametrize(
+    "contenu",
+    [
+        REGISTRE.replace('slug = "le-parc"', 'slug = "les-tilleuls"'),  # slug en double
+        REGISTRE.replace('slug = "le-parc"', 'slug = "www"'),  # slug réservé
+        "pas du toml = = =",
+        "",
+        REGISTRE + "#" * 65536,  # trop long
+    ],
+)
+def test_registre_invalide_ne_remplace_rien(lancer, registre_pose, contenu):
+    res, appels = lancer("registre-poser", contenu)
+    assert res.returncode == 2
+    assert "refusé" in res.stderr
+    assert registre_pose.read_text() == REGISTRE
+    assert [f.name for f in registre_pose.parent.iterdir()] == ["registre.toml"]
+    assert appels == []
+
+
+def test_ecriture_refusee_sans_registre(lancer):
+    for route in ("deployer-base", "deployer-frontal", f"deployer-instance {ID} {DIGEST}"):
+        res, appels = lancer(route)
+        assert res.returncode == 2, route
+        assert "registre absent" in res.stderr
+        assert appels == []
+
+
+def test_une_seule_ecriture_a_la_fois(lancer, registre_pose, tmp_path):
+    with (tmp_path / "verrou").open("w") as verrou:
+        # flock -n du script échoue tant que ce verrou est tenu
+        tenu = subprocess.Popen(["flock", str(tmp_path / "verrou"), "sleep", "5"])  # noqa: S603, S607
+        try:
+            for _ in range(50):
+                essai = subprocess.run(["flock", "-n", str(tmp_path / "verrou"), "true"])  # noqa: S603, S607
+                if essai.returncode != 0:
+                    break
+            res, appels = lancer("deployer-base")
+        finally:
+            tenu.kill()
+            verrou.close()
+    assert res.returncode == 2
+    assert "autre écriture" in res.stderr
+    assert appels == []
+
+
+def test_deployer_base(lancer, registre_pose, tmp_path):
+    res, appels = lancer("deployer-base")
+    assert res.returncode == 0, res.stderr
+    cluster = tmp_path / "donnees" / "instances" / "_cluster"
+    assert (cluster / "conf" / "pg_hba.conf").is_file()
+    assert appels == [
+        f"docker compose -f {DEPOT}/postgres/compose.yaml --env-file {cluster}/postgres.env"
+        " up -d --wait --wait-timeout 120",
+        "docker exec -u postgres copronome-postgres psql -q -c SELECT pg_reload_conf()",
+    ]
+
+
+def test_deployer_frontal(lancer, registre_pose, tmp_path):
+    res, appels = lancer("deployer-frontal")
+    assert res.returncode == 0, res.stderr
+    caddyfile = (tmp_path / "donnees" / "frontal" / "Caddyfile").read_text()
+    assert "les-tilleuls.copro.example.org" in caddyfile
+    compose = f"docker compose -f {DEPOT}/frontal/compose.yaml"
+    assert appels == [
+        f"{compose} up -d --wait --wait-timeout 60",
+        f"{compose} exec -T caddy caddy reload --config /etc/caddy/Caddyfile",
+    ]
+
+
+def test_deployer_instance_a_un_digest(lancer, registre_pose, tmp_path):
+    lancer("deployer-base")
+    res, appels = lancer(f"deployer-instance {ID} {DIGEST}")
+    assert res.returncode == 0, res.stderr
+    env = tmp_path / "donnees" / "instances" / ID / "instance.env"
+    assert "COPRONOME_DOMAINE=les-tilleuls.copro.example.org" in env.read_text()
+    image = f"ghcr.io/jqh63/copronome@sha256:{DIGEST}"
+    assert appels[2:] == [
+        "docker exec -i -u postgres copronome-postgres psql -q -d postgres",
+        f"docker pull -q {image}",
+        f"docker compose -f {DEPOT}/compose.yaml -p copronome-{ID} --env-file {env}"
+        " up -d --no-build --wait --wait-timeout 300",
+    ]
+    assert f"CREATE DATABASE %I OWNER %I', 'copronome_{ID}'" in (tmp_path / "psql").read_text()
+    assert image in res.stdout
+
+
+@pytest.mark.parametrize("iid", ["i7b20e5f61a08", "iabsente0000"])  # suspendue, absente
+def test_deployer_instance_non_active_refusee(lancer, registre_pose, iid):
+    lancer("deployer-base")
+    res, appels = lancer(f"deployer-instance {iid} {DIGEST}")
+    assert res.returncode == 2
+    assert "non active ou absente" in res.stderr
+    assert appels[2:] == []
+
+
+def test_deployer_instance_exige_le_cluster(lancer, registre_pose):
+    res, appels = lancer(f"deployer-instance {ID} {DIGEST}")
+    assert res.returncode == 2
+    assert "cluster absent" in res.stderr
+    assert appels == []
