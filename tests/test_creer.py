@@ -10,10 +10,11 @@ EXEMPLE = Path(__file__).resolve().parent.parent / "exploitation" / "registre.ex
 ACTIVE = "i3f9a0c1d2e4b"
 
 
-def reg(slug="les-tilleuls-clermont", anciens=()):
+def reg(slug="les-tilleuls-clermont", anciens=(), mail=None):
     inst = {"id": ACTIVE, "slug": slug, "nom": "Les Tilleuls", "commune": "Clermont-Ferrand"}
     inst |= {"etat": "active", "anciens_slugs": list(anciens)}
-    return r.valider({"version": 1, "domaine": "copro.example.org", "instance": [inst]})
+    donnees = {"version": 1, "domaine": "copro.example.org", "instance": [inst]}
+    return r.valider(donnees | ({"mail": mail} if mail else {}))
 
 
 def env(racine):
@@ -63,6 +64,24 @@ def test_variable_ajoutee_a_la_main_conservee(tmp_path):
     fichier.write_text(fichier.read_text() + "COPRONOME_EMAIL_HOST=smtp.example.org\n")
     assert c.creer(registre, registre.instances[0], tmp_path) == "inchangée"
     assert env(tmp_path)["COPRONOME_EMAIL_HOST"] == "smtp.example.org"
+
+
+def test_mail_du_registre_et_identifiant_conserve(tmp_path):
+    mail = {"relais": "smtp.example.net", "port": 2587, "expediteur": "notifications@copro.example.org"}
+    sans_mail, avec_mail = reg(), reg(mail=mail)
+    inst = sans_mail.instances[0]
+    c.creer(sans_mail, inst, tmp_path)
+    assert "COPRONOME_EMAIL_HOST" not in env(tmp_path)
+    fichier = tmp_path / ACTIVE / "instance.env"
+    identifiant = "COPRONOME_EMAIL_USER=projet\nCOPRONOME_EMAIL_PASSWORD=cle-secrete\n"
+    fichier.write_text(fichier.read_text() + identifiant)
+    assert c.creer(avec_mail, inst, tmp_path) == "mise à jour"
+    valeurs = env(tmp_path)
+    assert valeurs["COPRONOME_EMAIL_HOST"] == "smtp.example.net"
+    assert valeurs["COPRONOME_EMAIL_PORT"] == "2587"
+    assert valeurs["COPRONOME_EMAIL_FROM"] == "notifications@copro.example.org"
+    assert (valeurs["COPRONOME_EMAIL_USER"], valeurs["COPRONOME_EMAIL_PASSWORD"]) == ("projet", "cle-secrete")
+    assert c.creer(avec_mail, inst, tmp_path) == "inchangée"
 
 
 def test_secret_vide_regenere(tmp_path):
