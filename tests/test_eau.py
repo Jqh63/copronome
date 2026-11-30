@@ -139,13 +139,14 @@ def test_postgres_refuse_update_delete_truncate(lieux, requete):
 
 
 def test_tournee_enregistre_les_index_saisis_seulement(client, lieux):
-    c1 = Compteur.objects.create(numero="E1", lot=lieux["lot_b"])
-    c2 = Compteur.objects.create(numero="E2", partie_commune=lieux["local_b"])
-    Compteur.objects.create(numero="E3", lot=lieux["lot_a"])  # autre bâtiment : absent du formulaire
+    # Numéros à tiret : hors de l'alphabet du jeton CSRF, que la page contient aussi.
+    c1 = Compteur.objects.create(numero="E-1", lot=lieux["lot_b"])
+    c2 = Compteur.objects.create(numero="E-2", partie_commune=lieux["local_b"])
+    Compteur.objects.create(numero="E-3", lot=lieux["lot_a"])  # autre bâtiment : absent du formulaire
     client.force_login(_compte("cs@example.org", Role.MEMBRE_CS))
     url = reverse("eau:tournee", args=[lieux["b"].pk])
     page = client.get(url)
-    assert b"E1" in page.content and b"E2" in page.content and b"E3" not in page.content
+    assert b"E-1" in page.content and b"E-2" in page.content and b"E-3" not in page.content
     reponse = client.post(
         url, {"releve_le": "2025-10-31", "source": "cs", f"index_{c1.pk}": "260.5", f"index_{c2.pk}": ""}
     )
@@ -212,12 +213,12 @@ def test_export_periode_invalide(client, lieux):
 
 
 def test_deposer_sort_le_compteur_de_la_tournee(client, lieux):
-    c = Compteur.objects.create(numero="E1", lot=lieux["lot_b"])
+    c = Compteur.objects.create(numero="E-1", lot=lieux["lot_b"])
     client.force_login(_compte("cs@example.org", Role.MEMBRE_CS))
     assert client.post(reverse("eau:deposer", args=[c.pk])).status_code == 302
     c.refresh_from_db()
     assert not c.actif
-    assert b"E1" not in client.get(reverse("eau:tournee", args=[lieux["b"].pk])).content
+    assert b"E-1" not in client.get(reverse("eau:tournee", args=[lieux["b"].pk])).content
 
 
 # --- Droits -------------------------------------------------------------------
