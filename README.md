@@ -98,6 +98,18 @@ python -m exploitation.sauvegarder <racine>/<id>/instance.env <destination> [--g
 
 `frontal` génère le Caddyfile du frontal : un bloc par instance active (proxy vers l'alias `copronome-<id>`), une redirection 308 par ancien slug, 503 pour une instance suspendue ; une instance supprimée ou un nom inconnu n'obtient rien (pas de certificat en HTTPS, connexion fermée en HTTP). Le nom TLS doit égaler l'en-tête `Host` (`strict_sni_host`). Le fichier n'est réécrit que s'il change, puis `caddy reload` l'applique à chaud ; le frontal n'a ni socket Docker ni état propre. `COPRONOME_CORPS_MAX_MO` (`21`) borne le corps des requêtes au frontal, à garder au-dessus de `COPRONOME_DOCUMENT_TAILLE_MAX_MO` ; `COPRONOME_FRONTAL_HTTP` et `COPRONOME_FRONTAL_HTTPS` (`80`, `443`) choisissent les ports publiés. Limite assumée : sur le réseau du frontal, une instance joint l'app des autres directement, sans passer par le frontal.
 
+## Préparer un serveur : amorçage et canal d'exploitation
+
+Un serveur Copronome (Debian 13) se prépare une fois, en root, depuis une copie du dépôt :
+
+```bash
+sudo bash exploitation/serveur/amorcer.sh <clé-publique-du-canal.pub>
+```
+
+`amorcer.sh` installe Docker (paquets Debian, `docker compose` compris) et `age`, et active les mises à jour de sécurité automatiques, sans redémarrage. Il pose aussi un pare-feu nftables (entrées 22, 80 et 443 seulement), dans une table à lui sans `flush ruleset`, pour qu'un rechargement n'efface pas les règles de Docker. Il passe SSH en clés seules, sans connexion root, ajoute 1 Go de swap et borne les journaux : 10 Mo × 3 par conteneur, 200 Mo pour le journal système. Il est rejouable. Avant de modifier quoi que ce soit, il refuse de tourner si l'administrateur qui le lance n'a pas de clé SSH, car couper les mots de passe l'enfermerait dehors.
+
+Il crée enfin le compte `deploiement`. Sa clé (`restrict`, commande forcée) ne peut lancer que `exploitation/serveur/aiguillage.sh`, installé sous `/opt/copronome/serveur/` et exécuté en root par une règle sudoers sans argument. La commande demandée par le client n'est comparée qu'à une liste blanche : une ligne, caractères `a-z 0-9 -` seulement, chaque argument validé. Chaque appel est journalisé (`journalctl -t copronome-aiguillage`). Les routes sont pour l'instant en lecture seule : `aide`, `etat`, `journaux <conteneur> [100|500|2000]`, `maj-en-attente`, `empreintes`. Le banc `tests/test_aiguillage.py` vérifie les refus.
+
 ## Contribuer : aucun secret, aucune donnée réelle
 
 Avant le premier commit, dans votre clone :
