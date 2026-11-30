@@ -103,12 +103,14 @@ python -m exploitation.sauvegarder <racine>/<id>/instance.env <destination> [--g
 Un serveur Copronome (Debian 13) se prépare une fois, en root, depuis une copie du dépôt :
 
 ```bash
-sudo bash exploitation/serveur/amorcer.sh <clé-publique-du-canal.pub>
+sudo bash exploitation/serveur/amorcer.sh <clé-du-canal.pub> [<clé-d-approbation.pub>]
 ```
 
 `amorcer.sh` installe Docker (paquets Debian : `docker-cli`, seulement recommandé par `docker.io`, et `docker compose`) et `age`, et active les mises à jour de sécurité automatiques, sans redémarrage. Il pose aussi un pare-feu nftables (entrées 22, 80 et 443 seulement), dans une table à lui sans `flush ruleset`, pour qu'un rechargement n'efface pas les règles de Docker. Il passe SSH en clés seules, sans connexion root, ajoute 1 Go de swap et borne les journaux : 10 Mo × 3 par conteneur, 200 Mo pour le journal système. Il est rejouable. Avant de modifier quoi que ce soit, il refuse de tourner si l'administrateur qui le lance n'a pas de clé SSH, car couper les mots de passe l'enfermerait dehors.
 
-Il crée enfin le compte `deploiement`. Sa clé (`restrict`, commande forcée) ne peut lancer que `exploitation/serveur/aiguillage.sh`, installé sous `/opt/copronome/serveur/` et exécuté en root par une règle sudoers sans argument. La commande demandée par le client n'est comparée qu'à une liste blanche : une ligne, caractères `a-z 0-9 -` seulement, chaque argument validé. Chaque appel est journalisé (`journalctl -t copronome-aiguillage`). Routes de lecture : `aide`, `etat`, `journaux <conteneur> [100|500|2000]`, `maj-en-attente`, `empreintes` (SHA-256 de tout ce qu'`amorcer.sh` a installé, à comparer au dépôt).
+Il crée enfin le compte `deploiement`. Sa clé (`restrict`, commande forcée) ne peut lancer que `exploitation/serveur/aiguillage.sh`, installé sous `/opt/copronome/serveur/` et exécuté en root par une règle sudoers sans argument. La commande demandée par le client n'est comparée qu'à une liste blanche : une ligne, caractères `a-z 0-9 -` seulement, chaque argument validé. Chaque appel est journalisé (`journalctl -t copronome-aiguillage`). Routes de lecture : `aide`, `etat`, `journaux <conteneur> [100|500|2000]`, `maj-en-attente`, `empreintes` (SHA-256 de tout ce qu'`amorcer.sh` a installé, à comparer au dépôt), `approbation` (dernier tir du pin, SHA installé, image approuvée, et l'image de chaque instance comparée à celle-ci).
+
+**Mises à jour par approbation** (ADR knowledge-base `2026-11-30-vps-copronome-par-ack-omv`). Le compte `approbation`, dont la clé est la 2ᵉ passée à `amorcer.sh`, ne peut lancer que `recevoir.sh` (`/opt/copronome/pin/`, hors du dossier lu par `empreintes`), par un fragment sudoers à part ; la clé du canal n'y a aucun droit. Il reçoit `pin <SHA de main>`, lance le tir détaché (`systemd-run`) et rend la main ; `etat` et `journal` le suivent. Le tir, sous le verrou du canal, refuse sans rien changer un commit hors de `main`, qui ne descend pas du SHA installé, dont l'image `sha-<SHA>` est absente de ghcr.io (digest calculé sur l'index, `linux/amd64` exigé), dont l'arbre porte un lien ou un fichier spécial, ou dont un script échoue à `bash -n`. Il rejoue ensuite `amorcer.sh --garder-cles` **de ce commit** (clés déjà posées ; tout est préparé et les sudoers vérifiés avant d'écrire, puis aiguillage.sh et le code basculent d'un bloc), redéploie chaque instance active sur l'image du commit, et écrit alors le SHA installé et l'image approuvée (`/var/lib/copronome-pin/`). Un échec à mi-course laisse le SHA installé inchangé : le tir se rejoue. Sans clé d'approbation, `amorcer.sh` désactive le compte (retour arrière : mises à jour par amorçage manuel seulement).
 
 Routes d'écriture, une à la fois (verrou) :
 
@@ -116,7 +118,7 @@ Routes d'écriture, une à la fois (verrou) :
 ssh <alias> registre-poser < registre.toml        # vérifié (registre verifier) avant d'être posé, 64 Kio au plus ; domaine et [mail] figés dès qu'une instance existe
 ssh <alias> deployer-base                         # pg_hba depuis le registre, cluster démarré, pg_hba relu
 ssh <alias> deployer-frontal                      # Caddyfile depuis le registre, frontal démarré et rechargé
-ssh <alias> deployer-instance <id> <sha256>       # instance active à ghcr.io/jqh63/copronome@sha256:<sha256>
+ssh <alias> deployer-instance <id>                # instance active à l'image approuvée (ghcr.io/jqh63/copronome@sha256:<digest>)
 ```
 
 Route de l'app, hors verrou :

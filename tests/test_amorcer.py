@@ -60,7 +60,7 @@ def amorcer(tmp_path, racine):
         faux.write_text(f'#!/bin/bash\nRACINE="{racine}"\n{corps}')
         faux.chmod(faux.stat().st_mode | stat.S_IXUSR)
 
-    def _amorcer(*args, env_plus=None, pass_fds=()):
+    def _amorcer(*args, env_plus=None, enveloppe=None):
         env = {
             "PATH": f"{bin_dir}:/usr/bin:/bin",
             "COPRONOME_RACINE": str(racine),
@@ -69,12 +69,11 @@ def amorcer(tmp_path, racine):
         }
         # bash absolu, script versionné du dépôt, arguments du banc
         res = subprocess.run(  # noqa: S603
-            ["/bin/bash", str(AMORCER), *args],
+            ["/bin/bash", "-c", enveloppe or 'exec /bin/bash "$0" "$@"', str(AMORCER), *args],
             env=env,
             capture_output=True,
             text=True,
             timeout=30,
-            pass_fds=pass_fds,
             cwd=tmp_path,
         )
         appels = trace.read_text().splitlines() if trace.exists() else []
@@ -143,3 +142,114 @@ def test_rejouable(amorcer, racine):
     res, _ = amorcer("canal.pub")
     assert res.returncode == 0, res.stderr
     assert sorted(os.listdir(racine / "opt/copronome/serveur")) == ["aiguillage.sh", "code"]
+
+
+# --- ADR 2026-11-30 (VPS par ack OMV) : compte d'approbation, --garder-cles,
+# préparer puis basculer, verrou du canal.
+
+
+def test_compte_d_approbation_pose_avec_sa_cle(amorcer, racine):
+    res, _ = amorcer("canal.pub", "pin.pub")
+    assert res.returncode == 0, res.stderr
+    recevoir = racine / "opt/copronome/pin/recevoir.sh"
+    assert recevoir.read_bytes() == (AMORCER.parent / "recevoir.sh").read_bytes()
+    cles = lire(racine, "home/approbation/.ssh/authorized_keys")
+    assert cles == f'restrict,command="sudo -n {recevoir}" {CLE_PIN}\n'
+    sudoers = lire(racine, "etc/sudoers.d/copronome-approbation")
+    assert f'approbation ALL=(root) NOPASSWD: {recevoir} ""' in sudoers
+    # La clé du canal n'a aucun droit sur le récepteur, et inversement.
+    assert "recevoir" not in lire(racine, "etc/sudoers.d/copronome-deploiement")
+    assert CLE_PIN not in lire(racine, "home/deploiement/.ssh/authorized_keys")
+    # Récepteur et état hors du dossier que lit la route `empreintes`.
+    assert sorted(os.listdir(racine / "opt/copronome/serveur")) == ["aiguillage.sh", "code"]
+    assert (racine / "var/lib/copronome-pin").is_dir()
+
+
+def test_cle_d_approbation_invalide_refusee(amorcer, racine, tmp_path):
+    (tmp_path / "pin.pub").write_text(CLE + "\n" + CLE_PIN + "\n")
+    res, appels = amorcer("canal.pub", "pin.pub")
+    assert res.returncode != 0
+    assert "une seule clé" in res.stderr
+    assert appels == []
+
+
+def test_sans_cle_d_approbation_le_compte_est_desactive(amorcer, racine):
+    assert amorcer("canal.pub", "pin.pub")[0].returncode == 0
+    res, _ = amorcer("canal.pub")
+    assert res.returncode == 0, res.stderr
+    assert lire(racine, "home/approbation/.ssh/authorized_keys") == ""
+    assert not (racine / "etc/sudoers.d/copronome-approbation").exists()
+    assert "désactivé" in res.stdout
+
+
+def test_garder_cles_rejoue_sans_argument_ni_sudo_user(amorcer, racine):
+    assert amorcer("canal.pub", "pin.pub")[0].returncode == 0
+    avant = {c: lire(racine, f"home/{c}/.ssh/authorized_keys") for c in ["deploiement", "approbation"]}
+    (racine / "opt/copronome/serveur/code/vieux.py").write_text("")
+    res, appels = amorcer("--garder-cles", env_plus={"SUDO_USER": ""})
+    assert res.returncode == 0, res.stderr
+    for compte, contenu in avant.items():
+        assert lire(racine, f"home/{compte}/.ssh/authorized_keys") == contenu
+    assert not (racine / "opt/copronome/serveur/code/vieux.py").exists()
+    assert any(a.startswith("apt-get install") for a in appels)
+
+
+def test_garder_cles_refuse_sans_amorcage_prealable(amorcer, racine):
+    res, appels = amorcer("--garder-cles")
+    assert res.returncode != 0
+    assert "--garder-cles" in res.stderr
+    assert appels == []
+
+
+def test_rien_ne_change_si_la_preparation_echoue(amorcer, racine):
+    assert amorcer("canal.pub", "pin.pub")[0].returncode == 0
+    serveur = racine / "opt/copronome/serveur"
+    (serveur / "aiguillage.sh").write_text("ancien\n")
+    (racine / "visudo-ko").touch()
+    res, appels = amorcer("canal.pub", "pin.pub")
+    assert res.returncode != 0
+    assert "sudoers invalide" in res.stderr
+    assert appels == []  # ni paquet, ni pare-feu, ni sshd
+    assert (serveur / "aiguillage.sh").read_text() == "ancien\n"
+    assert sorted(os.listdir(racine / "opt/copronome")) == ["pin", "serveur"]
+
+
+def test_bascule_ne_laisse_rien_a_cote(amorcer, racine):
+    assert amorcer("canal.pub", "pin.pub")[0].returncode == 0
+    assert amorcer("canal.pub", "pin.pub")[0].returncode == 0
+    assert sorted(os.listdir(racine / "opt/copronome")) == ["pin", "serveur"]
+    assert sorted(os.listdir(racine / "opt/copronome/pin")) == ["recevoir.sh"]
+
+
+def test_verrou_herite_exige_le_descripteur(amorcer, racine):
+    assert amorcer("canal.pub", "pin.pub")[0].returncode == 0
+    res, appels = amorcer("--garder-cles", env_plus={"COPRONOME_VERROU_HERITE": "1", "SUDO_USER": ""})
+    assert res.returncode != 0
+    assert "verrou" in res.stderr
+    assert appels == []
+
+
+def test_verrou_herite_tenu_par_le_parent(amorcer, racine):
+    assert amorcer("canal.pub", "pin.pub")[0].returncode == 0
+    verrou = racine / "run/lock/copronome-aiguillage"
+    # Le parent tient le verrou sur le descripteur 9, comme recevoir.sh.
+    res, _ = amorcer(
+        "--garder-cles",
+        env_plus={"COPRONOME_VERROU_HERITE": "1", "SUDO_USER": ""},
+        enveloppe=f'exec 9>"{verrou}"; flock -n 9 && exec /bin/bash "$0" "$@"',
+    )
+    assert res.returncode == 0, res.stderr
+
+
+def test_amorcage_manuel_attend_l_ecriture_en_cours(amorcer, racine):
+    import fcntl
+
+    fd = os.open(racine / "run/lock/copronome-aiguillage", os.O_WRONLY | os.O_CREAT)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    try:
+        res, appels = amorcer("canal.pub", "pin.pub", env_plus={"COPRONOME_VERROU_ATTENTE": "1"})
+    finally:
+        os.close(fd)
+    assert res.returncode != 0
+    assert "écriture du canal" in res.stderr
+    assert appels == []
