@@ -109,6 +109,14 @@ def test_cli_verifier(tmp_path, capsys):
     assert r.main([]) == 2
 
 
+def test_cli_actives(tmp_path, capsys):
+    assert r.main(["actives", str(EXEMPLE)]) == 0
+    ids = capsys.readouterr().out.split()
+    assert ids == [i.id for i in r.charger(EXEMPLE).actives()]
+    assert len(ids) == 1
+    assert r.main(["actives", str(tmp_path / "absent.toml")]) == 1
+
+
 MAIL = {"relais": "smtp.example.net", "port": 587, "expediteur": "notifications@copro.example.org"}
 
 

@@ -51,7 +51,7 @@ def lancer(tmp_path):
         faux.write_text(script)
         faux.chmod(faux.stat().st_mode | stat.S_IXUSR)
 
-    def _lancer(commande, entree=""):
+    def _lancer(commande, entree="", env_plus=None):
         env = {
             "PATH": f"{bin_dir}:/usr/bin:/bin",
             "COPRONOME_SERVEUR_DIR": str(tmp_path / "serveur"),
@@ -59,6 +59,8 @@ def lancer(tmp_path):
             "COPRONOME_CONF_DIR": str(tmp_path / "conf"),
             "COPRONOME_DONNEES_DIR": str(tmp_path / "donnees"),
             "COPRONOME_VERROU": str(tmp_path / "verrou"),
+            "COPRONOME_PIN_ETAT": str(tmp_path / "pin"),
+            **(env_plus or {}),
         }
         if commande is not None:
             env["SSH_ORIGINAL_COMMAND"] = commande
@@ -125,6 +127,7 @@ def test_etat_lit_sans_ecrire(lancer):
         "deployer-instance",
         f"deployer-instance {ID}",
         f"deployer-instance {ID} {DIGEST[:-1]}",  # digest tronqué
+        f"deployer-instance {ID} {DIGEST}",  # le digest n'est plus choisi par le client
         f"deployer-instance {ID} {DIGEST}0",
         f"deployer-instance i-tilleuls {DIGEST}",  # forme d'identifiant
         f"deployer-instance {ID} {DIGEST} encore",
@@ -197,7 +200,7 @@ def test_registre_instance_ajoutee_posee(lancer, registre_pose):
 
 
 def test_ecriture_refusee_sans_registre(lancer):
-    for route in ("deployer-base", "deployer-frontal", f"deployer-instance {ID} {DIGEST}"):
+    for route in ("deployer-base", "deployer-frontal", f"deployer-instance {ID}"):
         res, appels = lancer(route)
         assert res.returncode == 2, route
         assert "registre absent" in res.stderr
@@ -246,9 +249,17 @@ def test_deployer_frontal(lancer, registre_pose, tmp_path):
     ]
 
 
-def test_deployer_instance_a_un_digest(lancer, registre_pose, tmp_path):
+@pytest.fixture
+def image_approuvee(tmp_path):
+    f = tmp_path / "pin" / "image"
+    f.parent.mkdir()
+    f.write_text(DIGEST + "\n")
+    return f
+
+
+def test_deployer_instance_a_l_image_approuvee(lancer, registre_pose, image_approuvee, tmp_path):
     lancer("deployer-base")
-    res, appels = lancer(f"deployer-instance {ID} {DIGEST}")
+    res, appels = lancer(f"deployer-instance {ID}")
     assert res.returncode == 0, res.stderr
     env = tmp_path / "donnees" / "instances" / ID / "instance.env"
     assert "COPRONOME_DOMAINE=les-tilleuls.copro.example.org" in env.read_text()
@@ -264,19 +275,56 @@ def test_deployer_instance_a_un_digest(lancer, registre_pose, tmp_path):
 
 
 @pytest.mark.parametrize("iid", ["i7b20e5f61a08", "iabsente0000"])  # suspendue, absente
-def test_deployer_instance_non_active_refusee(lancer, registre_pose, iid):
+def test_deployer_instance_non_active_refusee(lancer, registre_pose, image_approuvee, iid):
     lancer("deployer-base")
-    res, appels = lancer(f"deployer-instance {iid} {DIGEST}")
+    res, appels = lancer(f"deployer-instance {iid}")
     assert res.returncode == 2
     assert "non active ou absente" in res.stderr
     assert appels[2:] == []
 
 
-def test_deployer_instance_exige_le_cluster(lancer, registre_pose):
-    res, appels = lancer(f"deployer-instance {ID} {DIGEST}")
+def test_deployer_instance_exige_le_cluster(lancer, registre_pose, image_approuvee):
+    res, appels = lancer(f"deployer-instance {ID}")
     assert res.returncode == 2
     assert "cluster absent" in res.stderr
     assert appels == []
+
+
+@pytest.mark.parametrize("contenu", [None, "", DIGEST[:-1], DIGEST.upper(), f"{DIGEST}\n{DIGEST}"])
+def test_deployer_instance_exige_une_image_approuvee(lancer, registre_pose, tmp_path, contenu):
+    lancer("deployer-base")
+    if contenu is not None:
+        (tmp_path / "pin").mkdir()
+        (tmp_path / "pin" / "image").write_text(contenu)
+    res, appels = lancer(f"deployer-instance {ID}")
+    assert res.returncode == 2
+    assert "aucune image approuvée" in res.stderr
+    assert appels[2:] == []
+
+
+def test_image_candidate_de_recevoir(lancer, registre_pose, tmp_path):
+    lancer("deployer-base")
+    candidat = tmp_path / "candidat"
+    candidat.write_text(DIGEST)
+    res, appels = lancer(f"deployer-instance {ID}", env_plus={"COPRONOME_IMAGE_APPROUVEE": str(candidat)})
+    assert res.returncode == 0, res.stderr
+    assert f"docker pull -q ghcr.io/jqh63/copronome@sha256:{DIGEST}" in appels
+
+
+def test_verrou_herite_exige_le_descripteur(lancer, registre_pose):
+    res, appels = lancer("deployer-base", env_plus={"COPRONOME_VERROU_HERITE": "1"})
+    assert res.returncode == 2
+    assert "verrou hérité" in res.stderr
+    assert appels == []
+
+
+def test_approbation_lit_sans_ecrire(lancer, image_approuvee, instance_creee):
+    res, appels = lancer("approbation")
+    assert res.returncode == 0, res.stderr
+    assert f"image : {DIGEST}" in res.stdout
+    assert "installe : aucun" in res.stdout
+    assert f"instance {ID} : arrêtée ou absente" in res.stdout
+    assert appels == [f"docker inspect --format {{{{.Image}}}} copronome-{ID}-app-1"]
 
 
 @pytest.fixture
