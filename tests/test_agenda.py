@@ -152,3 +152,39 @@ def test_format_icalendar_echappement_et_pliage():
     pliee = _plier(longue)
     assert all(len(ligne.encode()) <= 75 for ligne in pliee.split("\r\n"))
     assert pliee.replace("\r\n ", "") == longue
+
+
+# Le lien iCal tombe quand le compte est repris : un lien créé pendant une
+# session volée ne survit pas au changement de mot de passe, à sa
+# réinitialisation ni au retrait du second facteur (scan de sécurité, 2026-12-02).
+def test_lien_ical_revoque_au_changement_de_mot_de_passe(client):
+    compte = _compte("cs@example.org", Role.MEMBRE_CS)
+    client.force_login(compte)
+    JetonAgenda.generer(compte)
+    reponse = client.post(
+        reverse("account_change_password"),
+        {
+            "oldpassword": "x",
+            "password1": "Un-mot-de-passe-solide-42",
+            "password2": "Un-mot-de-passe-solide-42",
+        },
+    )
+    assert reponse.status_code == 302
+    assert not JetonAgenda.objects.filter(utilisateur=compte).exists()
+
+
+@pytest.mark.parametrize("signal", ["password_reset", "authenticator_removed"])
+def test_lien_ical_revoque_a_la_reprise_du_compte(signal):
+    from allauth.account import signals as compte_signaux
+    from allauth.mfa import signals as mfa_signaux
+
+    compte = _compte("cs@example.org", Role.MEMBRE_CS)
+    JetonAgenda.generer(compte)
+    if signal == "password_reset":
+        compte_signaux.password_reset.send(sender=type(compte), request=None, user=compte)
+    else:
+        authenticator = Authenticator.objects.get(user=compte)
+        mfa_signaux.authenticator_removed.send(
+            sender=Authenticator, request=None, user=compte, authenticator=authenticator
+        )
+    assert not JetonAgenda.objects.filter(utilisateur=compte).exists()
