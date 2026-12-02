@@ -2,14 +2,21 @@
 texte (§ 3.3.11), lignes pliées à 75 octets (§ 3.1), fins de ligne CRLF."""
 
 import datetime
+import re
 
 from django.utils import timezone
 
+# Fins de ligne (CRLF, CR, LF, NEL, séparateurs Unicode) : échappées en \n.
+_FIN_DE_LIGNE = re.compile("\r\n|[\r\n\x85\u2028\u2029]")
+# Autres caractères de contrôle (sauf tabulation) : interdits dans TEXT
+# (RFC 5545 § 3.3.11, CONTROL), retirés pour qu'aucun client ne les lise
+# comme une fin de ligne et n'y voie une propriété injectée.
+_CONTROLE = re.compile("[\x00-\x08\x0b-\x1f\x7f]")
+
 
 def _texte(valeur):
-    return (
-        str(valeur).replace("\\", "\\\\").replace(";", r"\;").replace(",", "\\,").replace("\r\n", "\\n")
-    ).replace("\n", "\\n")
+    texte = str(valeur).replace("\\", "\\\\").replace(";", r"\;").replace(",", "\\,")
+    return _CONTROLE.sub("", _FIN_DE_LIGNE.sub(r"\\n", texte))
 
 
 def _plier(ligne):

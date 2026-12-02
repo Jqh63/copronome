@@ -152,3 +152,16 @@ def test_format_icalendar_echappement_et_pliage():
     pliee = _plier(longue)
     assert all(len(ligne.encode()) <= 75 for ligne in pliee.split("\r\n"))
     assert pliee.replace("\r\n ", "") == longue
+
+
+# Un retour chariot seul ou un autre caractère de contrôle dans un texte saisi
+# ne doit pas casser la ligne iCalendar : RFC 5545 § 3.3.11 interdit les
+# caractères CONTROL dans TEXT (scan de sécurité, 2026-12-02).
+def test_icalendar_neutralise_les_caracteres_de_controle():
+    titre = "Réunion\rEND:VEVENT\rBEGIN:VEVENT\x0bSTATUS:CANCELLED\u2028X\x85Y\x7f"
+    corps = calendrier(
+        "Copronome", [{"uid": "x@copronome", "titre": titre, "debut": datetime.date(2027, 3, 31)}]
+    )
+    ligne = next(ligne for ligne in corps.split("\r\n") if ligne.startswith("SUMMARY:"))
+    assert ligne == "SUMMARY:Réunion\\nEND:VEVENT\\nBEGIN:VEVENTSTATUS:CANCELLED\\nX\\nY"
+    assert not any(c in corps.replace("\r\n", "") for c in "\r\n\x0b\x7f\x85\u2028")
