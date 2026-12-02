@@ -6,12 +6,14 @@ import json
 
 from django import forms
 from django.core.paginator import Paginator
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 
-from acces.droits import LIRE, exige
+from acces.droits import LIRE, exige, filtre_documents
 from audit.models import Action, JournalAudit, journaliser
+from documents.models import Document
 
 PAR_PAGE = 100
 
@@ -25,7 +27,14 @@ class FiltreForm(forms.Form):
 
 def _filtrer(request):
     form = FiltreForm(request.GET or None)
-    entrees = JournalAudit.objects.all()
+    # Une entrée sur un document ne se montre qu'à qui peut lire ce document
+    # (visibilité, bâtiment) : son titre et son détail (catégorie, motif de
+    # retrait) en disent autant que le document. Le syndic non professionnel
+    # lit le journal mais pas les documents réservés au CS (acces.droits).
+    lisibles = Document.objects.filter(filtre_documents(request.user)).values_list("pk", flat=True)
+    entrees = JournalAudit.objects.exclude(
+        Q(objet_type="documents.document") & ~Q(objet_id__in=[str(pk) for pk in lisibles])
+    )
     filtres = {}
     if form.is_valid():
         filtres = {k: v for k, v in form.cleaned_data.items() if v}
