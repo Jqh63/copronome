@@ -337,3 +337,123 @@ def test_arbre_du_depot_recevable():
         meta, chemin = ligne.split("\t", 1)
         assert meta.split()[0] in ("100644", "100755"), ligne
         assert ".." not in chemin and not chemin.startswith('"'), ligne
+
+
+# --- Lecture des sauvegardes chiffrées (ADR knowledge-base 2026-12-01) ---
+
+HORO = "20261201T123000Z"
+HORO_2 = "20261202T123000Z"
+
+
+@pytest.fixture
+def sauvegardes(racine):
+    base = racine / "srv/copronome/sauvegardes"
+    for horo in (HORO, HORO_2):
+        d = base / ACTIVE / horo
+        d.mkdir(parents=True)
+        (d / "base.dump.age").write_bytes(b"age-base-" + horo.encode())
+        (d / "fichiers.tar.age").write_bytes(b"age-fichiers")
+        (d / "MANIFESTE").write_text('{"format": 1}\n')
+    (base / ACTIVE / "20261203T123000Z.partiel").mkdir()
+    (base / ACTIVE / "pas-un-horodatage").mkdir()
+    etat_dir = racine / "var/lib/copronome-sauvegarde"
+    etat_dir.mkdir(parents=True)
+    (etat_dir / "dernier").write_text("2026-12-02T12:31:00Z OK 1 0 0\n")
+    return base
+
+
+def test_sauvegardes_liste_les_completes(recevoir, sauvegardes):
+    res, appels = recevoir(commande="sauvegardes")
+    assert res.returncode == 0, res.stderr
+    lignes = res.stdout.splitlines()
+    assert lignes[0] == "etat 2026-12-02T12:31:00Z OK 1 0 0"
+    assert lignes[1].startswith("disque ") and lignes[1].endswith("%")
+    assert lignes[2:] == [f"sauvegarde {ACTIVE} {HORO}", f"sauvegarde {ACTIVE} {HORO_2}"]
+    assert appels == []
+
+
+def test_sauvegardes_sans_aucune(recevoir, racine):
+    res, _ = recevoir(commande="sauvegardes")
+    assert res.returncode == 0, res.stderr
+    assert res.stdout.splitlines()[0] == "etat AUCUN"
+    assert len(res.stdout.splitlines()) == 2
+
+
+@pytest.mark.parametrize(
+    ("partie", "contenu"),
+    [
+        ("base", b"age-base-" + HORO.encode()),
+        ("fichiers", b"age-fichiers"),
+        ("manifeste", b'{"format": 1}\n'),
+    ],
+)
+def test_sauvegarde_lit_une_partie(recevoir, sauvegardes, partie, contenu):
+    res = subprocess.run(  # noqa: S603
+        ["/bin/bash", str(RECEVOIR)],
+        env={
+            "PATH": "/usr/bin:/bin",
+            "COPRONOME_RACINE": str(sauvegardes.parent.parent.parent),
+            "SSH_ORIGINAL_COMMAND": f"sauvegarde {ACTIVE} {HORO} {partie}",
+        },
+        capture_output=True,
+        timeout=30,
+    )
+    assert res.returncode == 0, res.stderr
+    assert res.stdout == contenu
+
+
+def test_lecture_sans_le_verrou_du_canal(recevoir, sauvegardes, racine):
+    """Un tir en cours (verrou tenu) ne bloque pas la lecture des sauvegardes."""
+    verrou = racine / "run/lock/copronome-aiguillage"
+    with subprocess.Popen(["flock", str(verrou), "sleep", "20"]) as tenu:  # noqa: S603, S607
+        try:
+            res, _ = recevoir(commande=f"sauvegarde {ACTIVE} {HORO} manifeste")
+        finally:
+            tenu.kill()
+    assert res.returncode == 0, res.stderr
+
+
+@pytest.mark.parametrize(
+    "commande",
+    [
+        "sauvegardes encore",
+        f"sauvegarde {ACTIVE} {HORO}",
+        f"sauvegarde {ACTIVE} {HORO} base encore",
+        f"sauvegarde {ACTIVE} {HORO} instance",
+        f"sauvegarde {ACTIVE} {HORO} env",
+        f"sauvegarde {ACTIVE} 20261203T123000Z base",
+        f"sauvegarde {ACTIVE} pasunhorodatage base",
+        f"sauvegarde {ACTIVE} {HORO.lower()} base",
+        f"sauvegarde I3F9A0C1D2E4B {HORO} base",
+        f"sauvegarde i0000000000000 {HORO} base",
+        f"sauvegarde .. {HORO} base",
+        f"sauvegarde {ACTIVE}/.. {HORO} base",
+        f"sauvegarde {ACTIVE} {HORO}/../.. base",
+        f"sauvegarde {ACTIVE} {HORO} base.dump.age",
+    ],
+)
+def test_sauvegarde_refusee(recevoir, sauvegardes, commande):
+    res, appels = recevoir(commande=commande)
+    assert res.returncode == 2, (commande, res.stdout, res.stderr)
+    assert "refusé" in res.stderr
+    assert res.stdout == ""
+    assert appels == []
+
+
+def test_sauvegarde_lien_symbolique_refuse(recevoir, sauvegardes, racine):
+    cible = racine / "etc/copronome/registre.toml"
+    lien = sauvegardes / ACTIVE / HORO / "MANIFESTE"
+    lien.unlink()
+    lien.symlink_to(cible)
+    res, _ = recevoir(commande=f"sauvegarde {ACTIVE} {HORO} manifeste")
+    assert res.returncode == 2
+    assert res.stdout == ""
+
+
+def test_sauvegarde_dossier_lien_refuse(recevoir, sauvegardes, racine):
+    horo = "20261204T123000Z"
+    (sauvegardes / ACTIVE / horo).symlink_to(racine / "srv/copronome/instances" / ACTIVE)
+    res, _ = recevoir(commande="sauvegardes")
+    assert f"sauvegarde {ACTIVE} {horo}" not in res.stdout
+    res, _ = recevoir(commande=f"sauvegarde {ACTIVE} {horo} manifeste")
+    assert res.returncode == 2

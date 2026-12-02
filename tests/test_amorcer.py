@@ -141,7 +141,11 @@ def test_rejouable(amorcer, racine):
     assert amorcer("canal.pub")[0].returncode == 0
     res, _ = amorcer("canal.pub")
     assert res.returncode == 0, res.stderr
-    assert sorted(os.listdir(racine / "opt/copronome/serveur")) == ["aiguillage.sh", "code"]
+    assert sorted(os.listdir(racine / "opt/copronome/serveur")) == [
+        "aiguillage.sh",
+        "code",
+        "sauvegarde-quotidienne.sh",
+    ]
 
 
 # --- ADR 2026-11-30 (VPS par ack OMV) : compte d'approbation, --garder-cles,
@@ -161,7 +165,11 @@ def test_compte_d_approbation_pose_avec_sa_cle(amorcer, racine):
     assert "recevoir" not in lire(racine, "etc/sudoers.d/copronome-deploiement")
     assert CLE_PIN not in lire(racine, "home/deploiement/.ssh/authorized_keys")
     # Récepteur et état hors du dossier que lit la route `empreintes`.
-    assert sorted(os.listdir(racine / "opt/copronome/serveur")) == ["aiguillage.sh", "code"]
+    assert sorted(os.listdir(racine / "opt/copronome/serveur")) == [
+        "aiguillage.sh",
+        "code",
+        "sauvegarde-quotidienne.sh",
+    ]
     assert (racine / "var/lib/copronome-pin").is_dir()
 
 
@@ -253,3 +261,21 @@ def test_amorcage_manuel_attend_l_ecriture_en_cours(amorcer, racine):
     assert res.returncode != 0
     assert "écriture du canal" in res.stderr
     assert appels == []
+
+
+def test_pose_la_sauvegarde_quotidienne(amorcer, racine):
+    res, appels = amorcer("canal.pub")
+    assert res.returncode == 0, res.stderr
+    serveur = racine / "opt/copronome/serveur"
+    script = serveur / "sauvegarde-quotidienne.sh"
+    assert script.read_bytes() == (AMORCER.parent / "sauvegarde-quotidienne.sh").read_bytes()
+    assert script.stat().st_mode & 0o777 == 0o755
+    for u in ("copronome-sauvegarde.service", "copronome-sauvegarde.timer"):
+        assert lire(racine, f"etc/systemd/system/{u}") == (AMORCER.parent / u).read_text()
+    assert "ExecStart=/opt/copronome/serveur/sauvegarde-quotidienne.sh" in lire(
+        racine, "etc/systemd/system/copronome-sauvegarde.service"
+    )
+    assert "systemctl enable -q --now copronome-sauvegarde.timer" in appels
+    assert appels.index("systemctl daemon-reload") < appels.index(
+        "systemctl enable -q --now copronome-sauvegarde.timer"
+    )
