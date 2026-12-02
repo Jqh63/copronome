@@ -91,3 +91,34 @@ def test_export_csv_journalise_et_neutralise_les_formules(client, president):
 def test_export_refuse_un_filtre_invalide(client, president):
     assert client.get(reverse("audit:exporter"), {"au": "x"}).status_code == 400
     assert not JournalAudit.objects.filter(action=Action.JOURNAL_EXPORTE).exists()
+
+
+# Une entrée qui porte sur un document ne se montre qu'à qui peut lire ce
+# document (visibilité et bâtiment) : son titre, sa catégorie et le motif de
+# retrait ne doivent pas fuiter par le journal (scan de sécurité, 2026-12-02).
+def test_journal_masque_les_documents_illisibles(client):
+    from tests.test_documents import _document
+
+    reserve = _document("cs")
+    public = _document("tous")
+    journaliser(Action.DOCUMENT_DEPOSE, objet=reserve, motif="secret du CS")
+    journaliser(Action.DOCUMENT_DEPOSE, objet=public)
+    journaliser(Action.CONNEXION_ECHEC, acteur_nom="intrus@example.org")
+    client.force_login(_compte("syndic@example.org", Role.SYNDIC_NON_PRO))
+    vus = {(e.objet_type, e.objet_id) for e in client.get(reverse("audit:journal")).context["page"]}
+    assert ("documents.document", str(reserve.pk)) not in vus
+    assert ("documents.document", str(public.pk)) in vus
+    assert ("", "") in vus  # les entrées sans document restent visibles
+    export = client.get(reverse("audit:exporter")).content.decode("utf-8-sig")
+    assert "secret du CS" not in export and reserve.titre not in export
+    assert public.titre in export
+
+
+def test_journal_complet_pour_qui_lit_tout(client):
+    from tests.test_documents import _document
+
+    reserve = _document("cs")
+    journaliser(Action.DOCUMENT_DEPOSE, objet=reserve)
+    client.force_login(_compte("president@example.org", Role.PRESIDENT))
+    vus = {e.objet_id for e in client.get(reverse("audit:journal")).context["page"]}
+    assert str(reserve.pk) in vus
