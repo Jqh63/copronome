@@ -358,7 +358,7 @@ def sauvegardes(racine):
     (base / ACTIVE / "pas-un-horodatage").mkdir()
     etat_dir = racine / "var/lib/copronome-sauvegarde"
     etat_dir.mkdir(parents=True)
-    (etat_dir / "dernier").write_text("2026-12-02T12:31:00Z OK 1 0\n")
+    (etat_dir / "dernier").write_text("2026-12-02T12:31:00Z OK 1 0 0\n")
     return base
 
 
@@ -366,7 +366,7 @@ def test_sauvegardes_liste_les_completes(recevoir, sauvegardes):
     res, appels = recevoir(commande="sauvegardes")
     assert res.returncode == 0, res.stderr
     lignes = res.stdout.splitlines()
-    assert lignes[0] == "etat 2026-12-02T12:31:00Z OK 1 0"
+    assert lignes[0] == "etat 2026-12-02T12:31:00Z OK 1 0 0"
     assert lignes[1].startswith("disque ") and lignes[1].endswith("%")
     assert lignes[2:] == [f"sauvegarde {ACTIVE} {HORO}", f"sauvegarde {ACTIVE} {HORO_2}"]
     assert appels == []
