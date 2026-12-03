@@ -31,6 +31,7 @@ _ODF = {
     "application/vnd.oasis.opendocument.spreadsheet",
 }
 
+_COMPRESSIONS = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
 _MIMETYPE_MAX = 100  # « application/vnd.oasis.opendocument.spreadsheet » : 46 octets
 
 REFUS = "Type de fichier non accepté (PDF, PNG, JPEG, Word, Excel ou OpenDocument)."
@@ -42,13 +43,21 @@ def _type_archive(fichier):
             noms = archive.namelist()
             if any(nom.lower().endswith("vbaproject.bin") for nom in noms):
                 raise ValidationError("Document à macros refusé.")
-            # ODF : l'entrée `mimetype` vient en premier et porte le type.
-            # Taille décompressée bornée AVANT de lire : l'entrée est écrite par
-            # l'auteur du fichier (bombe de décompression).
-            if noms and noms[0] == "mimetype" and archive.getinfo("mimetype").file_size <= _MIMETYPE_MAX:
-                type_odf = archive.read("mimetype").decode("ascii", "replace").strip()
-                if type_odf in _ODF:
-                    return type_odf
+            # Bombe de décompression : la taille déclarée est écrite par l'auteur
+            # du fichier, indépendamment du flux compressé, et bzip2/lzma
+            # décompressent sans borne. Seules les méthodes des formats acceptés
+            # passent (Office et OpenDocument : stockée ou deflate).
+            if any(info.compress_type not in _COMPRESSIONS for info in archive.infolist()):
+                return None
+            # ODF : l'entrée `mimetype` vient en premier et porte le type. Lecture
+            # bornée en octets décompressés, quelle que soit la taille déclarée.
+            if noms and noms[0] == "mimetype":
+                with archive.open("mimetype") as entree:
+                    brut = entree.read(_MIMETYPE_MAX + 1)
+                if len(brut) <= _MIMETYPE_MAX:
+                    type_odf = brut.decode("ascii", "replace").strip()
+                    if type_odf in _ODF:
+                        return type_odf
             if "[Content_Types].xml" in noms:
                 for principal, type_ooxml in _OOXML.items():
                     if principal in noms:
