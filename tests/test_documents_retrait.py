@@ -168,8 +168,8 @@ def test_perimetre_batiment_et_lien_d_action(client, membre):
     _deposer(client, PDF, batiment=b.pk)
     doc_b = Document.objects.get()
     client.force_login(_compte("cs-a@example.org", Role.MEMBRE_CS, batiment=a))
-    assert _remplacer(client, doc_b).status_code == 403
-    assert _retirer(client, doc_b).status_code == 403
+    assert _remplacer(client, doc_b).status_code == 404
+    assert _retirer(client, doc_b).status_code == 404
     # Le membre du bâtiment B voit les liens ; un contrôleur qui lit le
     # document ne les voit pas.
     client.force_login(_compte("cs-b@example.org", Role.MEMBRE_CS, batiment=b))

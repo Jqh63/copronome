@@ -68,10 +68,17 @@ def deposer(request):
     return render(request, "documents/deposer.html", {"form": form}, status=400 if form.errors else 200)
 
 
+def _document_lisible(request, pk):
+    """Document chargé à travers le filtre de la liste : un document que l'on
+    ne peut pas lire répond 404, comme un identifiant qui n'existe pas (sinon
+    parcourir les identifiants révèle les documents cachés)."""
+    return get_object_or_404(Document.objects.filter(filtre_documents(request.user)), pk=pk)
+
+
 def _courant_a_modifier(request, pk):
     """Document chargé depuis l'URL, droit d'écriture vérifié sur l'objet
     avant tout autre test (un 410 ne révèle rien à qui n'a pas le droit)."""
-    document = get_object_or_404(Document, pk=pk)
+    document = _document_lisible(request, pk)
     verifier(request.user, ECRIRE, "documents", document)
     return document
 
@@ -188,7 +195,7 @@ def _refus_conservation(document, raison, maintenant):
 
 @exige(LIRE, "documents")
 def telecharger(request, pk):
-    document = get_object_or_404(Document, pk=pk)
+    document = _document_lisible(request, pk)
     verifier(request.user, LIRE, "documents", document)
     if document.retire_le is not None:
         return HttpResponseGone("Ce document a été retiré.")
