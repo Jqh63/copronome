@@ -108,3 +108,16 @@ def test_liste_et_page_de_retrait_affichent_la_conservation(client, membre):
     pv = _dernier()
     assert "Sans limite" in client.get("/documents/").content.decode()
     assert "art. 33" in client.get(f"/documents/{pv.pk}/retirer/").content.decode()
+
+
+def test_date_lointaine_ne_casse_ni_la_liste_ni_le_retrait(client, membre):
+    """Une date du document très lointaine (saisie libre, 9999-12-31) : l'échéance
+    est plafonnée à la plus grande date représentable au lieu de lever une
+    erreur, et la liste comme la page de retrait restent lisibles par tous."""
+    from django.urls import reverse
+
+    assert _deposer(client, PDF, categorie=Categorie.FACTURE, date_document="9999-12-31").status_code == 302
+    document = _dernier()
+    assert echeance(document).jusquau == date.max
+    assert client.get(reverse("documents:liste")).status_code == 200
+    assert client.get(reverse("documents:retirer", args=[document.pk])).status_code == 200
