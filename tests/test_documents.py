@@ -185,13 +185,15 @@ def _document(visibilite, batiment=None):
 
 
 # Lecture d'un document selon sa visibilité, rôle par rôle (ADR, § 4).
+# 404 : document existant mais non lisible, indiscernable d'un identifiant absent ;
+# 403 : aucun droit de lecture des documents pour ce rôle.
 ATTENDU_LECTURE = {
     Role.ADMIN: {"cs": 200, "comptes": 200, "tous": 200},
     Role.PRESIDENT: {"cs": 200, "comptes": 200, "tous": 200},
     Role.MEMBRE_CS: {"cs": 200, "comptes": 200, "tous": 200},
-    Role.CONTROLEUR: {"cs": 403, "comptes": 200, "tous": 200},
+    Role.CONTROLEUR: {"cs": 404, "comptes": 200, "tous": 200},
     # Pas encore de droit « lire documents » : rien, même un document « tous ».
-    Role.SYNDIC_NON_PRO: {"cs": 403, "comptes": 200, "tous": 200},
+    Role.SYNDIC_NON_PRO: {"cs": 404, "comptes": 200, "tous": 200},
     Role.SYNDIC: {"cs": 403, "comptes": 403, "tous": 403},
     Role.COPROPRIETAIRE: {"cs": 403, "comptes": 403, "tous": 403},
 }
@@ -219,7 +221,7 @@ def test_perimetre_batiment(client, demo):
     a, b = Batiment.objects.get(nom="Bâtiment A"), Batiment.objects.get(nom="Bâtiment B")
     doc_a, doc_b, doc_commun = _document("cs", a), _document("cs", b), _document("cs")
     client.force_login(_compte("cs-a@example.org", Role.MEMBRE_CS, batiment=a))
-    assert client.get(reverse("documents:telecharger", args=[doc_b.pk])).status_code == 403
+    assert client.get(reverse("documents:telecharger", args=[doc_b.pk])).status_code == 404
     assert client.get(reverse("documents:telecharger", args=[doc_a.pk])).status_code == 200
     liste = client.get(reverse("documents:liste")).context["documents"]
     assert set(liste) == {doc_a, doc_commun}
@@ -246,3 +248,15 @@ def test_depot_ne_propose_que_les_niveaux_lisibles(client, demo):
     assert choix == {Visibilite.COMPTES, Visibilite.TOUS}
     assert _deposer(client, PDF, visibilite=Visibilite.CS).status_code == 400
     assert _deposer(client, PDF, visibilite=Visibilite.COMPTES).status_code == 302
+
+
+@pytest.mark.parametrize("vue", ["documents:telecharger", "documents:remplacer", "documents:retirer"])
+def test_document_cache_indiscernable_d_un_document_absent(client, demo, vue):
+    """Un document que l'on ne peut pas lire répond comme un document qui
+    n'existe pas : parcourir les identifiants ne révèle pas les documents
+    réservés au conseil syndical, ni ceux des autres bâtiments."""
+    cache = _document("cs")
+    client.force_login(_compte("snp@example.org", Role.SYNDIC_NON_PRO))
+    absent = client.get(reverse(vue, args=[cache.pk + 1000]))
+    obtenu = client.get(reverse(vue, args=[cache.pk]))
+    assert (obtenu.status_code, absent.status_code) == (404, 404)

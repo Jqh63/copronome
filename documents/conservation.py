@@ -109,10 +109,13 @@ class Echeance:
 
 
 def _ajouter_annees(jour, annees):
+    annee = jour.year + annees
+    if annee > date.max.year:  # date saisie très lointaine : plafonnée, pas d'erreur
+        return date.max
     try:
-        return jour.replace(year=jour.year + annees)
+        return jour.replace(year=annee)
     except ValueError:  # 29 février
-        return jour.replace(year=jour.year + annees, day=28)
+        return jour.replace(year=annee, day=28)
 
 
 def echeance(document):
