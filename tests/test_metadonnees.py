@@ -190,3 +190,37 @@ def test_jpeg_marqueurs_sans_longueur_avant_image_memoire_bornee():
     finally:
         tracemalloc.stop()
     assert pic < 5_000_000
+
+
+def _ods_taille_mentie(compression):
+    """Entrée `mimetype` de 50 Mo dont l'annuaire central déclare 46 octets :
+    la taille déclarée est écrite par l'auteur du fichier, indépendamment du flux."""
+    tampon = io.BytesIO()
+    with zipfile.ZipFile(tampon, "w") as archive:
+        contenu = b"application/vnd.oasis.opendocument.text" + b" " * 50_000_000
+        archive.writestr("mimetype", contenu, compress_type=compression)
+        archive.writestr("content.xml", "<x/>")
+    donnees = bytearray(tampon.getvalue())
+    struct.pack_into("<I", donnees, 22, 46)  # en-tête local
+    central = donnees.find(b"PK\x01\x02")
+    struct.pack_into("<I", donnees, central + 24, 46)  # annuaire central
+    return io.BytesIO(bytes(donnees))
+
+
+@pytest.mark.parametrize("compression", [zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2])
+def test_mimetype_taille_mentie_lecture_bornee(compression):
+    """Bombe de décompression dont la taille déclarée ment : la lecture reste
+    bornée en mémoire, quelle que soit la méthode de compression."""
+    import tracemalloc
+
+    bombe = _ods_taille_mentie(compression)
+    tracemalloc.start()
+    try:
+        try:
+            detecter_type(bombe)
+        except ValidationError:
+            pass
+        _, pic = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert pic < 5_000_000
