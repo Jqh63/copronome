@@ -3,7 +3,8 @@ de menace : fichier piégé). Le nom et le type annoncés par le navigateur sont
 ignorés : l'extension enregistrée vient du type détecté ici.
 
 Refusés par construction : HTML, SVG, exécutables, scripts, archives, et les
-documents Office à macros (présence de `vbaProject.bin`).
+documents à macros (VBA, feuilles de macros, ActiveX, Basic ou scripts
+OpenDocument), cherchées par chemin et dans les descripteurs d'Office.
 """
 
 import zipfile
@@ -32,23 +33,52 @@ _ODF = {
 }
 
 _COMPRESSIONS = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
+# Macros : parties Office (VBA, feuilles de macros Excel 4.0, ActiveX), dossiers
+# OpenDocument (Basic, scripts), et marques dans les descripteurs principaux.
+_MACRO_PARTIES = ("vbaproject", "macrosheets/", "activex/")
+_MACRO_ODF = ("basic/", "scripts/")
+_MACRO_DESCRIPTEURS = ("[Content_Types].xml", "word/_rels/document.xml.rels", "xl/_rels/workbook.xml.rels")
+_MACRO_MARQUES = (b"vbaproject", b"macroenabled", b"macrosheet", b"activex")
+_DESCRIPTEUR_MAX = 1_000_000
 _MIMETYPE_MAX = 100  # « application/vnd.oasis.opendocument.spreadsheet » : 46 octets
 
 REFUS = "Type de fichier non accepté (PDF, PNG, JPEG, Word, Excel ou OpenDocument)."
+
+
+def _porte_des_macros(archive, noms):
+    """Macros cherchées par chemin de partie ET dans les descripteurs qu'Office
+    lit pour les trouver : le nom de la partie VBA est libre, seule la relation
+    ou le type de contenu la désigne. Lectures bornées, sur les seuls
+    descripteurs principaux (lire chaque `.rels` rouvrirait un déni de service
+    par le nombre d'entrées)."""
+    for nom in noms:
+        bas = nom.lower()
+        if any(motif in bas for motif in _MACRO_PARTIES) or bas.startswith(_MACRO_ODF):
+            return True
+    for descripteur in _MACRO_DESCRIPTEURS:
+        if descripteur not in noms:
+            continue
+        with archive.open(descripteur) as entree:
+            contenu = entree.read(_DESCRIPTEUR_MAX + 1)
+        if len(contenu) > _DESCRIPTEUR_MAX:  # illisible en entier : refusé par prudence
+            return True
+        if any(marque in contenu.lower() for marque in _MACRO_MARQUES):
+            return True
+    return False
 
 
 def _type_archive(fichier):
     try:
         with zipfile.ZipFile(fichier) as archive:
             noms = archive.namelist()
-            if any(nom.lower().endswith("vbaproject.bin") for nom in noms):
-                raise ValidationError("Document à macros refusé.")
             # Bombe de décompression : la taille déclarée est écrite par l'auteur
             # du fichier, indépendamment du flux compressé, et bzip2/lzma
             # décompressent sans borne. Seules les méthodes des formats acceptés
             # passent (Office et OpenDocument : stockée ou deflate).
             if any(info.compress_type not in _COMPRESSIONS for info in archive.infolist()):
                 return None
+            if _porte_des_macros(archive, noms):
+                raise ValidationError("Document à macros refusé.")
             # ODF : l'entrée `mimetype` vient en premier et porte le type. Lecture
             # bornée en octets décompressés, quelle que soit la taille déclarée.
             if noms and noms[0] == "mimetype":

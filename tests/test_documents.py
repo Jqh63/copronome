@@ -75,6 +75,37 @@ def test_types_acceptes_reconnus_sur_le_contenu(contenu, attendu):
         b"#!/bin/sh\nrm -rf /\n",
         _zip({"a.txt": "x"}),  # archive quelconque
         DOCM,  # Word à macros
+        # Macros sous un autre nom de partie, trouvées par Office via les relations.
+        _zip(
+            {
+                "[Content_Types].xml": "<Types/>",
+                "word/document.xml": "<w/>",
+                "word/_rels/document.xml.rels": '<Relationships><Relationship Id="r1" '
+                'Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="b.bin"/>'
+                "</Relationships>",
+                "word/b.bin": "x",
+            }
+        ),
+        # Type de contenu principal « macroEnabled » (.docm/.xlsm renommé).
+        _zip(
+            {
+                "[Content_Types].xml": '<Types><Override PartName="/xl/workbook.xml" '
+                'ContentType="application/vnd.ms-excel.sheet.macroEnabled.main+xml"/></Types>',
+                "xl/workbook.xml": "<w/>",
+            }
+        ),
+        # Feuille de macros Excel 4.0, contrôle ActiveX.
+        _zip({"[Content_Types].xml": "<Types/>", "xl/workbook.xml": "<w/>", "xl/macrosheets/f.xml": "<x/>"}),
+        _zip({"[Content_Types].xml": "<Types/>", "word/document.xml": "<w/>", "word/activeX/a.xml": "<x/>"}),
+        # Macros Basic ou scripts OpenDocument.
+        _zip(
+            {"Basic/Standard/Module1.xml": "<x/>", "content.xml": "<office/>"},
+            premiere=("mimetype", "application/vnd.oasis.opendocument.text"),
+        ),
+        _zip(
+            {"Scripts/python/x.py": "import os", "content.xml": "<office/>"},
+            premiere=("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
+        ),
         b"PK\x03\x04 pas une archive",
         b"",
     ],
