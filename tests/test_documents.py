@@ -150,6 +150,26 @@ def test_telechargement_en_piece_jointe(client, demo):
     assert b"".join(reponse.streaming_content) == PDF
 
 
+@pytest.mark.parametrize(
+    "nom, attendu",
+    [
+        ("PV AG 2026.pdf.hta", "PV AG 2026.pdf"),
+        ("convocation.html", "convocation.pdf"),
+        ("devis.pdf", "devis.pdf"),
+        ("rapport", "rapport.pdf"),
+        (".bat", "document.pdf"),
+    ],
+)
+def test_telechargement_extension_du_type_detecte(client, demo, nom, attendu):
+    """Le nom proposé au téléchargement porte l'extension du type détecté,
+    jamais celle choisie par le déposant : un PDF polyglotte déposé en
+    « .hta » ne repart pas en exécutable."""
+    client.force_login(_compte("cs@example.org", Role.MEMBRE_CS))
+    _deposer(client, PDF, nom=nom)
+    reponse = client.get(reverse("documents:telecharger", args=[Document.objects.get().pk]))
+    assert reponse["Content-Disposition"] == f'attachment; filename="{attendu}"'
+
+
 def _document(visibilite, batiment=None):
     return Document.objects.create(
         titre=f"doc {visibilite}",

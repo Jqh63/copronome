@@ -17,6 +17,7 @@ from audit.models import Action, journaliser
 from documents.conservation import echeance, erreur_encore_possible, retrait_bloque
 from documents.forms import DocumentForm, RaisonRetrait, RemplacementForm, RetraitForm, renseigner_fichier
 from documents.models import Categorie, Document
+from documents.validation import TYPES
 
 
 @exige(LIRE, "documents")
@@ -186,6 +187,18 @@ def _refus_conservation(document, raison, maintenant):
     return retrait_bloque(document, maintenant)
 
 
+def _nom_telechargement(document):
+    """Nom proposé au téléchargement : celui du déposant, mais avec l'extension
+    du type DÉTECTÉ. L'extension choisie par le déposant ne repart jamais : un
+    PDF polyglotte déposé en « .hta » serait ouvert comme exécutable."""
+    extension = TYPES.get(document.type_mime, "")
+    nom = document.nom_origine
+    base = nom.rpartition(".")[0] if "." in nom else nom  # « .bat » -> ""
+    if extension and base.lower().endswith(extension):
+        base = base[: -len(extension)]
+    return f"{base or 'document'}{extension}"
+
+
 @exige(LIRE, "documents")
 def telecharger(request, pk):
     document = get_object_or_404(Document, pk=pk)
@@ -196,7 +209,7 @@ def telecharger(request, pk):
     reponse = FileResponse(
         document.fichier.open("rb"),
         as_attachment=True,
-        filename=document.nom_origine,
+        filename=_nom_telechargement(document),
         content_type=document.type_mime,
     )
     reponse["Cache-Control"] = "private, no-store"
