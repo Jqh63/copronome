@@ -163,7 +163,9 @@ def test_jpeg_traine_et_segments_app_non_surs_retires():
         + JPEG[jfif_fin:fin_image]
         + _segment(0xFE, b"secret-entre-passes")
         + JPEG[fin_image:]
-        + b"\xff\xd8" + _segment(0xE1, b"Exif\0\0GPSLatitude-traine") + b"ftypmp42 secret-video"
+        + b"\xff\xd8"
+        + _segment(0xE1, b"Exif\0\0GPSLatitude-traine")
+        + b"ftypmp42 secret-video"
     )
     propre = nettoyer_jpeg(piege)
     assert b"secret" not in propre and b"GPSLatitude" not in propre
