@@ -144,6 +144,54 @@ def test_mimetype_geant_non_lu():
     )
 
 
+def _segment(marqueur, contenu):
+    return b"\xff" + bytes([marqueur]) + struct.pack(">H", len(contenu) + 2) + contenu
+
+
+def test_jpeg_traine_et_segments_app_non_surs_retires():
+    """Seuls APP0 (JFIF), APP2 ICC et APP14 (Adobe) sont gardés ; ce qui suit
+    la fin d'image (image MPF ajoutée, vidéo Motion Photo) est retiré, et les
+    segments entre deux passes d'image sont filtrés comme les autres."""
+    jfif_fin = 2 + 2 + 16
+    fin_image = JPEG.rfind(b"\xff\xd9")
+    piege = (
+        JPEG[:jfif_fin]
+        + _segment(0xE2, b"MPF\0secret-mpf")
+        + _segment(0xEB, b"JP\0\0secret-c2pa")
+        + _segment(0xE6, b"secret-gpmf")
+        + _segment(0xEE, b"Adobe\0\x64\0\0\0\0\1")
+        + JPEG[jfif_fin:fin_image]
+        + _segment(0xFE, b"secret-entre-passes")
+        + JPEG[fin_image:]
+        + b"\xff\xd8"
+        + _segment(0xE1, b"Exif\0\0GPSLatitude-traine")
+        + b"ftypmp42 secret-video"
+    )
+    propre = nettoyer_jpeg(piege)
+    assert b"secret" not in propre and b"GPSLatitude" not in propre
+    assert propre.endswith(b"\xff\xd9") and propre.count(b"\xff\xd9") == 1
+    assert b"ICC_PROFILE\0" in propre and b"Adobe\0" in propre and b"JFIF\0" in propre
+    # Données d'image recopiées à l'identique.
+    debut_image = JPEG.find(b"\xff\xda")
+    assert JPEG[debut_image:fin_image] in propre
+
+
+def test_jpeg_marqueurs_sans_longueur_avant_image_memoire_bornee():
+    """Des millions de marqueurs RST (2 octets chacun) avant l'image : refusés
+    d'emblée (invalides hors des données d'image), sans un objet par marqueur."""
+    import tracemalloc
+
+    donnees = b"\xff\xd8" + b"\xff\xd0" * 1_000_000
+    tracemalloc.start()
+    try:
+        with pytest.raises(ValidationError):
+            nettoyer_jpeg(donnees)
+        _, pic = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert pic < 5_000_000
+
+
 def _ods_taille_mentie(compression):
     """Entrée `mimetype` de 50 Mo dont l'annuaire central déclare 46 octets :
     la taille déclarée est écrite par l'auteur du fichier, indépendamment du flux."""

@@ -6,11 +6,13 @@ copropriétaires. Le retrait se fait sur la STRUCTURE du fichier (segments JPEG,
 blocs PNG), sans décoder l'image : aucune bibliothèque d'image, et aucune bombe
 de décompression possible côté serveur.
 
-JPEG : APP1 (EXIF, XMP), APP13 (IPTC) et commentaires retirés ; seule
-l'orientation est réécrite dans un EXIF minimal, sinon la photo s'afficherait
-tournée. PNG : blocs eXIf, tEXt, zTXt, iTXt et tIME retirés.
+JPEG : seuls APP0 (JFIF), le profil couleur ICC (APP2) et APP14 (Adobe) sont
+gardés ; EXIF, XMP, IPTC, MPF, C2PA, commentaires et tout ce qui suit la fin
+d'image sont retirés. Seule l'orientation est réécrite dans un EXIF minimal,
+sinon la photo s'afficherait tournée. PNG : blocs eXIf, tEXt, zTXt, iTXt et tIME retirés.
 """
 
+import re
 import struct
 
 from django.core.exceptions import ValidationError
@@ -18,10 +20,13 @@ from django.core.files.base import ContentFile
 
 ILLISIBLE = "Image illisible ou abîmée."
 
-# Segments JPEG retirés : APP1 (EXIF, XMP), APP13 (IPTC/Photoshop), COM.
-_JPEG_RETIRES = {0xE1, 0xED, 0xFE}
+# Segments d'application JPEG gardés : APP0 (JFIF), APP14 (Adobe) ; APP2 si ICC.
+_JPEG_APP_GARDES = {0xE0, 0xEE}
 # Marqueurs sans longueur (RSTn, TEM).
 _JPEG_SANS_LONGUEUR = set(range(0xD0, 0xD8)) | {0x01}
+# Dans les données d'image, 0xFF est suivi de 0x00 (octet échappé), d'un RSTn ou
+# d'un bourrage : tout autre octet ouvre le marqueur suivant.
+_JPEG_MARQUEUR = re.compile(rb"\xff[^\x00\xd0-\xd7\xff]")
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _PNG_RETIRES = {b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME"}
 
@@ -54,36 +59,55 @@ def _exif_minimal(orientation):
     return b"\xff\xe1" + struct.pack(">H", len(charge) + 2) + charge
 
 
+def _app_garde(marqueur, contenu):
+    """Segments d'application gardés : APP0 (JFIF), APP2 s'il porte le profil
+    couleur ICC, APP14 (Adobe, transformation des couleurs). Tout autre APPn
+    (EXIF, XMP, IPTC, MPF, C2PA, GPMF…) et les commentaires sont retirés."""
+    if marqueur == 0xE2:
+        return contenu.startswith(b"ICC_PROFILE\0")
+    return marqueur in _JPEG_APP_GARDES or not (0xE0 <= marqueur <= 0xEF or marqueur == 0xFE)
+
+
 def nettoyer_jpeg(donnees):
     if not donnees.startswith(b"\xff\xd8"):
         raise ValidationError(ILLISIBLE)
-    sortie, i, orientation = [b"\xff\xd8"], 2, None
+    # Un seul tampon : pas d'objet par segment (des millions de marqueurs de
+    # 2 octets pèseraient des centaines de Mo).
+    sortie, i, orientation = bytearray(b"\xff\xd8"), 2, None
     while True:
-        if i + 4 > len(donnees) or donnees[i] != 0xFF:
+        if i + 2 > len(donnees) or donnees[i] != 0xFF:
             raise ValidationError(ILLISIBLE)
         marqueur = donnees[i + 1]
         if marqueur == 0xFF:  # octet de bourrage
             i += 1
             continue
-        if marqueur in _JPEG_SANS_LONGUEUR:
-            sortie.append(donnees[i : i + 2])
-            i += 2
-            continue
+        if marqueur == 0xD9:  # fin d'image : ce qui suit (image MPF, vidéo) est retiré
+            sortie += b"\xff\xd9"
+            break
+        if marqueur in _JPEG_SANS_LONGUEUR:  # RSTn, TEM : invalides hors des données d'image
+            raise ValidationError(ILLISIBLE)
+        if i + 4 > len(donnees):
+            raise ValidationError(ILLISIBLE)
         (longueur,) = struct.unpack_from(">H", donnees, i + 2)
         fin = i + 2 + longueur
         if longueur < 2 or fin > len(donnees):
             raise ValidationError(ILLISIBLE)
         segment = donnees[i:fin]
-        if marqueur == 0xDA:  # début des données : la suite est recopiée telle quelle
-            if orientation:
-                sortie.insert(1, _exif_minimal(orientation))
-            sortie.append(donnees[i:])
-            return b"".join(sortie)
         if marqueur == 0xE1:
             orientation = orientation or _orientation(segment[4:])
-        if marqueur not in _JPEG_RETIRES:
-            sortie.append(segment)
+        if _app_garde(marqueur, segment[4:]):
+            sortie += segment
         i = fin
+        if marqueur == 0xDA:  # données d'image, recopiées jusqu'au marqueur suivant
+            suivant = _JPEG_MARQUEUR.search(donnees, i)
+            if suivant is None:  # fichier sans fin d'image : recopié jusqu'au bout
+                sortie += donnees[i:]
+                break
+            sortie += donnees[i : suivant.start()]
+            i = suivant.start()
+    if orientation:
+        sortie[2:2] = _exif_minimal(orientation)
+    return bytes(sortie)
 
 
 def nettoyer_png(donnees):
