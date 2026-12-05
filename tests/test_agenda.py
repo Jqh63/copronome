@@ -109,6 +109,10 @@ def test_compte_desactive_ou_sans_second_facteur(client, demo):
     Authenticator.objects.filter(user=membre).delete()
     assert _flux(client, jeton).status_code == 404
     Authenticator.objects.create(user=membre, type=Authenticator.Type.TOTP, data={"secret": "x"})
+    # Le second facteur supprimé a révoqué le lien : le réenrôlement ne le
+    # ressuscite pas, il faut en générer un nouveau.
+    assert _flux(client, jeton).status_code == 404
+    jeton = JetonAgenda.generer(membre)
     assert _flux(client, jeton).status_code == 200
     membre.is_active = False
     membre.save()
@@ -201,3 +205,30 @@ def test_lien_ical_revoque_a_la_reprise_du_compte(signal):
             sender=Authenticator, request=None, user=compte, authenticator=authenticator
         )
     assert not JetonAgenda.objects.filter(utilisateur=compte).exists()
+
+
+# Reprise du compte hors allauth (audit sécurité, lot 2, C8) : mot de passe
+# changé dans l'admin Django ou par `manage.py changepassword`, second
+# facteur supprimé dans l'admin. Aucun n'émet de signal allauth.
+def test_lien_ical_revoque_par_tout_changement_de_mot_de_passe():
+    compte = _compte("cs@example.org", Role.MEMBRE_CS)
+    JetonAgenda.generer(compte)
+    compte.set_password("Un-autre-mot-de-passe-42")
+    compte.save()
+    assert not JetonAgenda.objects.filter(utilisateur=compte).exists()
+
+
+def test_lien_ical_revoque_a_la_suppression_du_second_facteur():
+    compte = _compte("cs@example.org", Role.MEMBRE_CS)
+    JetonAgenda.generer(compte)
+    Authenticator.objects.filter(user=compte).delete()
+    assert not JetonAgenda.objects.filter(utilisateur=compte).exists()
+
+
+def test_lien_ical_garde_quand_le_mot_de_passe_ne_change_pas(client):
+    compte = _compte("cs@example.org", Role.MEMBRE_CS)
+    JetonAgenda.generer(compte)
+    compte.first_name = "Camille"
+    compte.save()
+    client.force_login(compte)  # met à jour last_login
+    assert JetonAgenda.objects.filter(utilisateur=compte).exists()
