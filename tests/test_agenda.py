@@ -238,3 +238,36 @@ def test_flux_ical_survit_a_une_echeance_en_fin_de_calendrier():
     """Une échéance déjà stockée au 31/12/9999 ne fait plus tomber le flux."""
     texte = calendrier("Copro", [{"uid": "x", "titre": "Fin", "debut": datetime.date.max}])
     assert "DTSTART;VALUE=DATE:99991231" in texte
+
+
+# Dates hors bornes (audit sécurité, lot 2, panel) : comme pour les échéances,
+# un événement à l'an 1 faisait tomber le flux iCal de tous ses abonnés
+# (OverflowError à la conversion en UTC).
+@pytest.mark.parametrize(
+    "debut,fin",
+    [
+        ("0001-01-01T00:00", ""),
+        ("1899-12-31T23:59", ""),
+        ("3000-01-01T00:00", ""),
+        ("9999-12-31T23:59", ""),
+        ("2027-01-02T10:00", "3000-01-01T00:00"),
+        ("2027-01-02T10:00", "9999-12-31T23:59"),
+    ],
+)
+def test_date_d_evenement_hors_bornes_refusee(client, demo, debut, fin):
+    client.force_login(_compte("cs@example.org", Role.MEMBRE_CS))
+    reponse = client.post(reverse("agenda:creer"), {"titre": "X", "debut": debut, "fin": fin})
+    assert reponse.status_code == 400
+    assert not Evenement.objects.exists()
+
+
+def test_flux_ical_survit_aux_bornes_acceptees(client, demo):
+    compte = _compte("cs@example.org", Role.MEMBRE_CS)
+    client.force_login(compte)
+    for debut, fin in [("1900-01-01T00:00", "1900-01-01T01:00"), ("2999-12-31T00:00", "2999-12-31T23:59")]:
+        reponse = client.post(reverse("agenda:creer"), {"titre": "Borne", "debut": debut, "fin": fin})
+        assert reponse.status_code == 302
+    assert Evenement.objects.count() == 2
+    # Le flux ne sert que le récent et l'à-venir : la borne haute y figure.
+    corps = _flux(client, JetonAgenda.generer(compte)).content.decode()
+    assert "DTSTART:29991230T230000Z" in corps and "DTEND:29991231T225900Z" in corps

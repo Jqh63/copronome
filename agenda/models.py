@@ -12,13 +12,21 @@ from django.db import models, transaction
 
 from acces.models import empreinte
 from copro.models import Batiment
+from echeances.models import DATE_MAX, DATE_MIN
 from incidents.models import Incident
+
+
+def dans_les_bornes(moment):
+    """Mêmes bornes que les échéances : au-delà, la conversion en UTC (flux
+    iCal, base) sort de datetime et l'an 1 ne s'enregistre même pas."""
+    if not DATE_MIN <= moment.date() <= DATE_MAX:
+        raise ValidationError(f"Date hors bornes ({DATE_MIN:%Y} à {DATE_MAX:%Y}).")
 
 
 class Evenement(models.Model):
     titre = models.CharField(max_length=200)
-    debut = models.DateTimeField("début")
-    fin = models.DateTimeField(null=True, blank=True)
+    debut = models.DateTimeField("début", validators=[dans_les_bornes])
+    fin = models.DateTimeField(null=True, blank=True, validators=[dans_les_bornes])
     lieu = models.CharField(max_length=200, blank=True)
     description = models.TextField(blank=True)
     batiment = models.ForeignKey(
