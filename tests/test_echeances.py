@@ -215,3 +215,36 @@ def test_modele_pre_remplit_sans_rien_creer(client, demo):
 def test_modele_reserve_a_qui_peut_ecrire(client, demo):
     client.force_login(_compte("copro@example.org", Role.COPROPRIETAIRE))
     assert client.get(reverse("echeances:creer"), {"modele": "pppt"}).status_code == 403
+
+
+# Dates hors bornes (audit sécurité, lot 2) : une seule échéance mal datée
+# faisait tomber la passe de rappels de toute l'instance (OverflowError dans
+# date_rappel), la purge enchaînée derrière, et le flux iCal (date.max + 1 j).
+@pytest.mark.parametrize("date", ["0001-01-01", "1899-12-31", "3000-01-01", "9999-12-31"])
+def test_date_d_echeance_hors_bornes_refusee(client, demo, date):
+    client.force_login(_compte("cs@example.org", Role.MEMBRE_CS))
+    reponse = client.post(
+        reverse("echeances:creer"),
+        {"titre": "X", "type": Echeance.Type.AUTRE, "prochaine_le": date, "rappel_jours": "30"},
+    )
+    assert reponse.status_code == 400
+    assert not Echeance.objects.exists()
+
+
+def test_realisation_hors_bornes_refusee(client, demo):
+    client.force_login(_compte("cs@example.org", Role.MEMBRE_CS))
+    echeance = _echeance(periodicite=12)
+    reponse = client.post(reverse("echeances:realiser", args=[echeance.pk]), {"realisee_le": "0001-01-01"})
+    assert reponse.status_code == 400
+    echeance.refresh_from_db()
+    assert echeance.prochaine_le == timezone.localdate() + 10 * JOUR
+
+
+def test_une_echeance_deja_mal_datee_ne_bloque_pas_les_autres_rappels(demo):
+    _compte("cs@example.org", Role.MEMBRE_CS)
+    saine = _echeance(titre="Saine", dans=5)
+    Echeance.objects.filter(pk=_echeance(titre="Ancienne").pk).update(prochaine_le=datetime.date(1, 1, 1))
+    call_command("envoyer_rappels")
+    saine.refresh_from_db()
+    assert saine.rappel_envoye_pour == saine.prochaine_le
+    assert any("Saine" in m.body for m in mail.outbox)

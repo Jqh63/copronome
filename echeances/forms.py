@@ -1,7 +1,7 @@
 from django import forms
 from django.utils import timezone
 
-from echeances.models import Echeance
+from echeances.models import BORNES_DATE, Echeance
 
 
 class EcheanceForm(forms.ModelForm):
@@ -34,7 +34,10 @@ class EcheanceForm(forms.ModelForm):
 
 class RealisationForm(forms.Form):
     realisee_le = forms.DateField(
-        label="Réalisée le", initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
+        label="Réalisée le",
+        initial=timezone.localdate,
+        validators=BORNES_DATE,
+        widget=forms.DateInput(attrs={"type": "date"}),
     )
     note = forms.CharField(widget=forms.Textarea, required=False)
 

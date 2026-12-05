@@ -5,9 +5,10 @@
 <p>{{ incident.get_statut_display }} · priorité {{ incident.get_priorite_display|lower }} · {{ incident.batiment|default:"toute la copropriété" }}{% if incident.transmis_syndic_le %} · transmis au syndic le {{ incident.transmis_syndic_le|date:"d/m/Y" }}{% endif %}</p>
 <p>{{ incident.description|linebreaksbr }}</p>
 <h2>Journal</h2>
+{# Qui signale n'est jamais affiché (ADR, § 3) : pas d'auteur sur la création. #}
 <ol>
 {% for e in evenements %}
-  <li><strong>{{ e.cree_le|date:"d/m/Y H:i" }}</strong> — {{ e.get_type_display }}{% if e.nouveau_statut %} → {{ e.get_nouveau_statut_display }}{% endif %}{% if e.auteur %} ({{ e.auteur.email }}){% endif %}{% if e.texte %}<br>{{ e.texte|linebreaksbr }}{% endif %}</li>
+  <li><strong>{{ e.cree_le|date:"d/m/Y H:i" }}</strong> — {{ e.get_type_display }}{% if e.nouveau_statut %} → {{ e.get_nouveau_statut_display }}{% endif %}{% if e.auteur and e.type != "creation" %} ({{ e.auteur.email }}){% endif %}{% if e.texte %}<br>{{ e.texte|linebreaksbr }}{% endif %}</li>
 {% endfor %}
 </ol>
 <h2>Ajouter au journal</h2>

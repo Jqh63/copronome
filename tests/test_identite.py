@@ -133,3 +133,24 @@ def test_sans_identite_l_invitation_ne_repete_pas_le_produit():
     assert "Copronome, espace géré avec Copronome" not in message.body
     assert "Vous êtes invité·e sur Copronome (" in message.body
     assert "-- \nCopronome\n" in message.body
+
+
+# Saut de ligne dans le nom ou la commune (audit sécurité, lot 2, F4) :
+# Django refuse tout en-tête multi-ligne (BadHeaderError), donc chaque mail
+# de l'instance (rappels, invitations, allauth) tombait.
+@pytest.mark.parametrize("champ", ["nom", "commune"])
+def test_page_identite_refuse_un_saut_de_ligne(client, champ):
+    client.force_login(_compte("syndic@example.org", Role.SYNDIC_NON_PRO))
+    reponse = client.post(reverse("identite"), CHAMPS_PAGE | {champ: "Les\nTilleuls"})
+    assert reponse.status_code == 400
+    assert Copropriete.courante() is None
+
+
+def test_nom_deja_stocke_avec_saut_de_ligne_n_empeche_aucun_mail(client):
+    _identite(nom="Les\r\nTilleuls", commune="Exemple\nville")
+    assert "\n" not in nom_affiche() and "\r" not in nom_affiche()
+    assert "\n" not in expediteur() and "\r" not in expediteur()
+    _compte("p@example.org", Role.COPROPRIETAIRE)
+    client.post("/compte/password/reset/", {"email": "p@example.org"})
+    (message,) = mail.outbox
+    assert "Les Tilleuls (Exemple ville)" in message.subject

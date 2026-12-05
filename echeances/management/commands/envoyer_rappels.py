@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from acces.droits import ECRIRE, peut
-from copro.identite import expediteur, nom_affiche, pied_de_mail
+from copro.identite import expediteur, nom_affiche, pied_de_mail, une_ligne
 from echeances.models import Echeance
 from echeances.views import visibles
 
@@ -50,7 +50,7 @@ class Command(BaseCommand):
             for e in siennes:
                 etat = "EN RETARD" if e.en_retard(aujourdhui) else "à venir"
                 lien = f"\n    {url.rstrip('/')}{reverse('echeances:detail', args=[e.pk])}" if url else ""
-                lignes.append(f"- {e.prochaine_le:%d/%m/%Y} ({etat}) : {e.titre}{lien}")
+                lignes.append(f"- {e.prochaine_le:%d/%m/%Y} ({etat}) : {une_ligne(e.titre)}{lien}")
             send_mail(
                 f"{nom} : {len(siennes)} échéance(s) à traiter",
                 "Échéances arrivées dans leur fenêtre de rappel :\n\n" + "\n".join(lignes) + "\n\n" + pied,

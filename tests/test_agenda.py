@@ -232,3 +232,9 @@ def test_lien_ical_garde_quand_le_mot_de_passe_ne_change_pas(client):
     compte.save()
     client.force_login(compte)  # met à jour last_login
     assert JetonAgenda.objects.filter(utilisateur=compte).exists()
+
+
+def test_flux_ical_survit_a_une_echeance_en_fin_de_calendrier():
+    """Une échéance déjà stockée au 31/12/9999 ne fait plus tomber le flux."""
+    texte = calendrier("Copro", [{"uid": "x", "titre": "Fin", "debut": datetime.date.max}])
+    assert "DTSTART;VALUE=DATE:99991231" in texte
