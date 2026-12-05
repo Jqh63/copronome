@@ -56,7 +56,10 @@ def calendrier(nom, evenements):
                 lignes.append(f"DTEND:{_utc(e['fin'])}")
         else:
             lignes.append(f"DTSTART;VALUE=DATE:{e['debut']:%Y%m%d}")
-            lignes.append(f"DTEND;VALUE=DATE:{e['debut'] + datetime.timedelta(days=1):%Y%m%d}")
+            # DTEND exclusif ; au dernier jour représentable, l'événement d'un
+            # jour s'écrit sans DTEND (RFC 5545 § 3.6.1 : durée d'un jour).
+            if e["debut"] < datetime.date.max:
+                lignes.append(f"DTEND;VALUE=DATE:{e['debut'] + datetime.timedelta(days=1):%Y%m%d}")
         lignes.append(f"SUMMARY:{_texte(e['titre'])}")
         if e.get("lieu"):
             lignes.append(f"LOCATION:{_texte(e['lieu'])}")

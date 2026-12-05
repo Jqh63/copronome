@@ -33,11 +33,15 @@ web)
 rappels)
     intervalle="${COPRONOME_RAPPELS_INTERVALLE:-86400}"
     while :; do
-        if python manage.py envoyer_rappels --url "${COPRONOME_URL_PUBLIQUE:-}" &&
-            python manage.py purger_anciens --appliquer; then
+        # Deux tâches indépendantes : un échec des rappels ne doit pas
+        # suspendre la purge de conservation (et inversement).
+        echec=""
+        python manage.py envoyer_rappels --url "${COPRONOME_URL_PUBLIQUE:-}" || echec="$echec rappels"
+        python manage.py purger_anciens --appliquer || echec="$echec purge"
+        if [ -z "$echec" ]; then
             echo "$(date -Iseconds) rappels : passe terminée"
         else
-            echo "$(date -Iseconds) rappels : ECHEC de la passe" >&2
+            echo "$(date -Iseconds) rappels : ECHEC de la passe :$echec" >&2
         fi
         sleep "$intervalle"
     done
