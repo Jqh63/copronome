@@ -5,7 +5,9 @@ import datetime
 
 import pytest
 from allauth.mfa.models import Authenticator
+from django.contrib.auth.hashers import PBKDF2PasswordHasher
 from django.core.management import call_command
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -231,6 +233,32 @@ def test_lien_ical_garde_quand_le_mot_de_passe_ne_change_pas(client):
     compte.first_name = "Camille"
     compte.save()
     client.force_login(compte)  # met à jour last_login
+    assert JetonAgenda.objects.filter(utilisateur=compte).exists()
+
+
+class _HachageAncien(PBKDF2PasswordHasher):
+    iterations = 1000
+
+
+class _HachageNouveau(PBKDF2PasswordHasher):
+    iterations = 2000
+
+
+# Panel sur le lot 2, point (4) : Django réécrit le hash au login quand son
+# algorithme évolue (itérations PBKDF2 relevées à chaque version majeure).
+# Le mot de passe n'a pas changé : le lien iCal doit survivre, sinon tous les
+# agendas abonnés cessent de se mettre à jour, sans prévenir, après la montée.
+def test_lien_ical_garde_quand_seul_le_hash_est_reecrit():
+    with override_settings(PASSWORD_HASHERS=[f"{__name__}._HachageAncien"]):
+        compte = _compte("cs@example.org", Role.MEMBRE_CS)
+        compte.set_password("Mot-de-passe-42")
+        compte.save()
+        JetonAgenda.generer(compte)
+    with override_settings(PASSWORD_HASHERS=[f"{__name__}._HachageNouveau"]):
+        avant = compte.password
+        assert compte.check_password("Mot-de-passe-42")  # réécrit le hash
+        compte.refresh_from_db()
+        assert compte.password != avant
     assert JetonAgenda.objects.filter(utilisateur=compte).exists()
 
 
