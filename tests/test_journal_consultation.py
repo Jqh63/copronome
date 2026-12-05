@@ -7,9 +7,10 @@ import io
 import pytest
 from django.urls import reverse
 
-from acces.models import Role
+from acces.models import Affectation, Role
 from audit.models import Action, JournalAudit, journaliser
 from audit.views import PAR_PAGE
+from copro.models import Batiment
 from tests.test_acces import _compte
 
 pytestmark = pytest.mark.django_db
@@ -33,6 +34,28 @@ def test_matrice_role(client, role):
     assert client.get(reverse("audit:exporter")).status_code == ATTENDU[role]
     if ATTENDU[role] == 403:
         assert not JournalAudit.objects.filter(action=Action.JOURNAL_EXPORTE).exists()
+
+
+# F5 de l'audit sécurité (lot 2) : le journal mêle des entrées de toute la
+# copropriété (invitations, connexions) qu'aucun bâtiment ne porte. Il se lit
+# donc avec une affectation qui couvre toute la copropriété, pas un bâtiment.
+@pytest.mark.parametrize("role", [Role.PRESIDENT, Role.SYNDIC_NON_PRO])
+def test_journal_refuse_a_un_perimetre_batiment(client, role):
+    batiment = Batiment.objects.create(nom="Bâtiment A")
+    client.force_login(_compte(f"{role}@example.org", role, batiment=batiment))
+    assert client.get(reverse("audit:journal")).status_code == 403
+    assert client.get(reverse("audit:exporter")).status_code == 403
+    assert not JournalAudit.objects.filter(action=Action.JOURNAL_EXPORTE).exists()
+
+
+def test_journal_lu_si_une_affectation_couvre_toute_la_copro(client):
+    """Angle mort signalé par le panel : un compte qui cumule une affectation
+    de bâtiment et une affectation globale garde l'accès."""
+    batiment = Batiment.objects.create(nom="Bâtiment A")
+    compte = _compte("cumul@example.org", Role.PRESIDENT, batiment=batiment)
+    Affectation.objects.create(utilisateur=compte, role=Role.SYNDIC_NON_PRO)
+    client.force_login(compte)
+    assert client.get(reverse("audit:journal")).status_code == 200
 
 
 @pytest.fixture
