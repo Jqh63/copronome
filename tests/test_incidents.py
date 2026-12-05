@@ -140,3 +140,19 @@ def test_le_signalant_n_est_pas_affiche_dans_la_liste(client, demo):
     Incident.objects.create(titre="Bruit", description="x", signale_par=signalant)
     client.force_login(_compte("autre@example.org", Role.MEMBRE_CS))
     assert "discret@example.org" not in client.get(reverse("incidents:liste")).content.decode()
+
+
+def test_le_signalant_n_est_pas_affiche_dans_le_detail(client, demo):
+    """Audit sécurité, lot 2 (C5) : la ligne « Création » du journal portait
+    le mail de qui a signalé, contrairement à la règle de l'ADR."""
+    client.force_login(_compte("discret@example.org", Role.MEMBRE_CS))
+    client.post(reverse("incidents:creer"), {"titre": "Bruit", "description": "x", "priorite": "basse"})
+    incident = Incident.objects.get()
+    client.post(
+        reverse("incidents:ajouter_evenement", args=[incident.pk]),
+        {"type": "transmission", "texte": "Envoyé"},
+    )
+    client.force_login(_compte("autre@example.org", Role.MEMBRE_CS))
+    page = client.get(reverse("incidents:detail", args=[incident.pk])).content.decode()
+    assert "Création" in page and "Envoyé" in page
+    assert page.count("discret@example.org") == 1, "seul l'événement ajouté ensuite garde son auteur"
