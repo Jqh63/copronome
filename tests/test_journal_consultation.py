@@ -62,7 +62,7 @@ def test_pagination_garde_les_filtres(client, president):
 
 
 def _lire_csv(reponse):
-    texte = reponse.content.decode("utf-8")
+    texte = reponse.getvalue().decode("utf-8")
     assert texte.startswith("﻿")
     return list(csv.reader(io.StringIO(texte[1:]), delimiter=";"))
 
@@ -109,7 +109,7 @@ def test_journal_masque_les_documents_illisibles(client):
     assert ("documents.document", str(reserve.pk)) not in vus
     assert ("documents.document", str(public.pk)) in vus
     assert ("", "") in vus  # les entrées sans document restent visibles
-    export = client.get(reverse("audit:exporter")).content.decode("utf-8-sig")
+    export = client.get(reverse("audit:exporter")).getvalue().decode("utf-8-sig")
     assert "secret du CS" not in export and reserve.titre not in export
     assert public.titre in export
 
@@ -122,3 +122,16 @@ def test_journal_complet_pour_qui_lit_tout(client):
     client.force_login(_compte("president@example.org", Role.PRESIDENT))
     vus = {e.objet_id for e in client.get(reverse("audit:journal")).context["page"]}
     assert str(reserve.pk) in vus
+
+
+def test_export_en_flux_sans_charger_tout_le_journal(client, president):
+    """Audit sécurité, lot 2 (F6) : le journal croît sans borne (échecs de
+    connexion anonymes, ajout seul, aucune purge) ; l'export le chargeait
+    en entier en mémoire dans un worker gunicorn. Il part désormais en flux."""
+    for i in range(5):
+        journaliser(Action.CONNEXION_ECHEC, acteur_nom=f"intrus{i}@example.org")
+    reponse = client.get(reverse("audit:exporter"), {"action": Action.CONNEXION_ECHEC})
+    assert reponse.streaming
+    lignes = _lire_csv(reponse)
+    assert len(lignes) == 1 + 5
+    assert JournalAudit.objects.get(action=Action.JOURNAL_EXPORTE).detail["lignes"] == 5

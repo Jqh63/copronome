@@ -7,7 +7,7 @@ import json
 from django import forms
 from django.core.paginator import Paginator
 from django.db.models import Q
-from django.http import HttpResponse
+from django.http import HttpResponse, StreamingHttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 
@@ -76,24 +76,40 @@ def exporter(request):
     form, entrees, filtres = _filtrer(request)
     if form.errors:
         return HttpResponse("Filtre invalide.", status=400, content_type="text/plain; charset=utf-8")
-    entrees = list(entrees)
+    # Le journal croît sans borne (ajout seul, échecs de connexion anonymes
+    # compris) : l'export part en flux, sans charger toutes les lignes en
+    # mémoire. Il est figé à la dernière entrée existante, pour que le
+    # décompte journalisé et les lignes envoyées coïncident.
+    derniere = JournalAudit.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
+    entrees = entrees.filter(pk__lte=derniere)
     # L'export fait sortir le journal de l'application : il se journalise
     # lui-même, avant l'envoi, avec les filtres et le nombre de lignes.
     journaliser(
         Action.JOURNAL_EXPORTE,
         acteur=request.user,
         filtres={k: str(v) for k, v in filtres.items()},
-        lignes=len(entrees),
+        lignes=entrees.count(),
     )
     nom = f"journal-audit-{timezone.localdate():%Y-%m-%d}.csv"
-    reponse = HttpResponse(content_type="text/csv; charset=utf-8")
+    reponse = StreamingHttpResponse(_lignes_csv(entrees), content_type="text/csv; charset=utf-8")
     reponse["Content-Disposition"] = f'attachment; filename="{nom}"'
     reponse["Cache-Control"] = "private, no-store"
-    reponse.write("﻿")  # BOM : accents lisibles à l'ouverture dans un tableur
-    ecrivain = csv.writer(reponse, delimiter=";")
-    ecrivain.writerow(["date", "acteur", "action", "objet_type", "objet_id", "objet", "detail"])
-    for e in entrees:
-        ecrivain.writerow(
+    return reponse
+
+
+class _Tampon:
+    """Pseudo-fichier pour csv.writer : rend la ligne au lieu de l'écrire."""
+
+    def write(self, valeur):
+        return valeur
+
+
+def _lignes_csv(entrees):
+    yield "\ufeff"  # BOM : accents lisibles à l'ouverture dans un tableur
+    ecrivain = csv.writer(_Tampon(), delimiter=";")
+    yield ecrivain.writerow(["date", "acteur", "action", "objet_type", "objet_id", "objet", "detail"])
+    for e in entrees.iterator(chunk_size=2000):
+        yield ecrivain.writerow(
             _cellule(v)
             for v in (
                 timezone.localtime(e.cree_le).isoformat(timespec="seconds"),
@@ -105,4 +121,3 @@ def exporter(request):
                 json.dumps(e.detail, ensure_ascii=False, sort_keys=True),
             )
         )
-    return reponse
