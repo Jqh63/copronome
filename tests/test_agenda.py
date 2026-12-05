@@ -201,3 +201,9 @@ def test_lien_ical_revoque_a_la_reprise_du_compte(signal):
             sender=Authenticator, request=None, user=compte, authenticator=authenticator
         )
     assert not JetonAgenda.objects.filter(utilisateur=compte).exists()
+
+
+def test_flux_ical_survit_a_une_echeance_en_fin_de_calendrier():
+    """Une échéance déjà stockée au 31/12/9999 ne fait plus tomber le flux."""
+    texte = calendrier("Copro", [{"uid": "x", "titre": "Fin", "debut": datetime.date.max}])
+    assert "DTSTART;VALUE=DATE:99991231" in texte

@@ -14,9 +14,17 @@ import datetime
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 
 from copro.models import Batiment, PartieCommune
+
+# Bornes de toute date saisie (échéance, réalisation) : larges pour l'usage,
+# assez étroites pour qu'aucun calcul (rappel N jours avant, report de
+# 32 767 mois, lendemain dans le flux iCal) ne sorte de datetime.date.
+DATE_MIN = datetime.date(1900, 1, 1)
+DATE_MAX = datetime.date(2999, 12, 31)
+BORNES_DATE = [MinValueValidator(DATE_MIN), MaxValueValidator(DATE_MAX)]
 
 
 def ajouter_mois(date, mois):
@@ -39,7 +47,7 @@ class Echeance(models.Model):
 
     titre = models.CharField(max_length=200)
     type = models.CharField(max_length=20, choices=Type.choices)
-    prochaine_le = models.DateField("prochaine échéance")
+    prochaine_le = models.DateField("prochaine échéance", validators=BORNES_DATE)
     periodicite_mois = models.PositiveSmallIntegerField(
         null=True, blank=True, help_text="Vide = échéance ponctuelle"
     )
@@ -72,7 +80,12 @@ class Echeance(models.Model):
                 raise ValidationError("La partie commune appartient à un autre bâtiment que celui choisi.")
 
     def date_rappel(self):
-        return self.prochaine_le - datetime.timedelta(days=self.rappel_jours)
+        # Une date stockée avant les bornes ne doit pas faire tomber la passe
+        # de rappels de toute l'instance : rappel dû dès maintenant.
+        try:
+            return self.prochaine_le - datetime.timedelta(days=self.rappel_jours)
+        except OverflowError:
+            return datetime.date.min
 
     def en_retard(self, aujourdhui):
         return self.active and self.prochaine_le < aujourdhui
