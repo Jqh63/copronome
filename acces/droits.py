@@ -36,6 +36,11 @@ DOMAINES = {
     "comptes",  # comptes utilisateurs, affectations, invitations
     "audit",
 }
+# Domaines qui ne se lisent qu'avec une affectation sur toute la copropriété :
+# le journal d'audit mêle des entrées qu'aucun bâtiment ne porte (invitations,
+# connexions) ; le filtrer par bâtiment, entrée par entrée, laisserait passer
+# tout type d'objet non classé (F5 de l'audit sécurité, lot 2).
+DOMAINES_COPRO_ENTIERE = {"audit"}
 METIER = {"structure", "personnes", "incidents", "documents", "agenda", "echeances", "eau", "ag"}
 
 # Table des droits par rôle : domaine -> actions. Reprend le tableau de l'ADR.
@@ -84,6 +89,12 @@ def _dans_le_perimetre(affectation, objet):
     return batiment_id is None or batiment_id == affectation.batiment_id
 
 
+def _accorde(affectation, action, domaine):
+    if domaine in DOMAINES_COPRO_ENTIERE and affectation.batiment_id is not None:
+        return False
+    return action in DROITS[affectation.role].get(domaine, ())
+
+
 def peut(utilisateur, action, domaine, objet=None):
     if domaine not in DOMAINES or action not in (LIRE, ECRIRE):
         raise ValueError(f"Droit inconnu : {action} {domaine}")
@@ -91,7 +102,7 @@ def peut(utilisateur, action, domaine, objet=None):
         return False
     for affectation in utilisateur.affectations.all():
         if (
-            action in DROITS[affectation.role].get(domaine, ())
+            _accorde(affectation, action, domaine)
             and _dans_le_perimetre(affectation, objet)
             and _visible(affectation.role, domaine, objet)
         ):
@@ -148,7 +159,7 @@ def batiments_visibles(utilisateur, action, domaine):
     des identifiants de bâtiments autorisés (vide = rien)."""
     ids = set()
     for affectation in utilisateur.affectations.all():
-        if action in DROITS[affectation.role].get(domaine, ()):
+        if _accorde(affectation, action, domaine):
             if affectation.batiment_id is None:
                 return None
             ids.add(affectation.batiment_id)
