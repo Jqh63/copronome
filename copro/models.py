@@ -13,6 +13,12 @@ from django.db import models
 from django.db.models import Q, Sum
 from django.utils import timezone
 
+# Nom et commune entrent dans des en-têtes de mail (objet, expéditeur) :
+# aucun saut de ligne ni caractère de contrôle.
+UNE_LIGNE = RegexValidator(
+    r"[\x00-\x1f\x7f\x85\u2028\u2029]", "Une seule ligne, sans caractère de contrôle.", inverse_match=True
+)
+
 
 class Copropriete(models.Model):
     """Identité de l'instance, en un seul exemplaire (ADR domaine et instances,
@@ -22,8 +28,10 @@ class Copropriete(models.Model):
     UNIQUE = 1
 
     id = models.PositiveSmallIntegerField(primary_key=True, default=UNIQUE, editable=False)
-    nom = models.CharField(max_length=150, help_text="Nom de la résidence, tel qu'au règlement")
-    commune = models.CharField(max_length=100)
+    nom = models.CharField(
+        max_length=150, validators=[UNE_LIGNE], help_text="Nom de la résidence, tel qu'au règlement"
+    )
+    commune = models.CharField(max_length=100, validators=[UNE_LIGNE])
     code_insee = models.CharField(
         "code INSEE",
         max_length=5,
