@@ -35,12 +35,15 @@ DOMAINES = {
     "ag",
     "comptes",  # comptes utilisateurs, affectations, invitations
     "audit",
+    "identite",  # nom et commune de l'instance : pages, expéditeur des mails
 }
 # Domaines qui ne se lisent qu'avec une affectation sur toute la copropriété :
 # le journal d'audit mêle des entrées qu'aucun bâtiment ne porte (invitations,
 # connexions) ; le filtrer par bâtiment, entrée par entrée, laisserait passer
-# tout type d'objet non classé (F5 de l'audit sécurité, lot 2).
-DOMAINES_COPRO_ENTIERE = {"audit"}
+# tout type d'objet non classé (F5 de l'audit sécurité, lot 2). L'identité
+# de l'instance vaut pour tous les bâtiments : un président de bâtiment ne la
+# renomme pas (F12 de l'audit sécurité, lot 3).
+DOMAINES_COPRO_ENTIERE = {"audit", "identite"}
 METIER = {"structure", "personnes", "incidents", "documents", "agenda", "echeances", "eau", "ag"}
 
 # Table des droits par rôle : domaine -> actions. Reprend le tableau de l'ADR.
