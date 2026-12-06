@@ -1,9 +1,13 @@
 """Identité de l'instance (ADR domaine et instances, § 4) : un seul
 enregistrement, affiché dans les pages, les mails et l'iCal."""
 
+from email.header import decode_header, make_header
+from email.utils import parseaddr
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.mail.message import sanitize_address
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError
 from django.urls import reverse
@@ -154,3 +158,16 @@ def test_nom_deja_stocke_avec_saut_de_ligne_n_empeche_aucun_mail(client):
     client.post("/compte/password/reset/", {"email": "p@example.org"})
     (message,) = mail.outbox
     assert "Les Tilleuls (Exemple ville)" in message.subject
+
+
+# Encoded-word RFC 2047 dans le nom (audit sécurité, lot 3, F1) : texte ASCII
+# imprimable, il passait UNE_LIGNE, puis le backend SMTP le décodait en saut
+# de ligne dans sanitize_address ⇒ ValueError sur tout mail de l'instance.
+@pytest.mark.parametrize("nom", ["=?utf-8?b?Cg==?=", "Les =?utf-8?q?a=0Ab?= Tilleuls", "=?UTF-8?B?DQo=?="])
+def test_encoded_word_dans_le_nom_n_empeche_aucun_envoi(nom, settings):
+    settings.DEFAULT_FROM_EMAIL = "envoi@example.org"
+    _identite(nom=nom)
+    adresse = sanitize_address(expediteur(), "utf-8")
+    nom_decode, _ = parseaddr(str(make_header(decode_header(adresse))))
+    assert "\n" not in nom_decode and "\r" not in nom_decode
+    assert adresse.endswith("<envoi@example.org>")

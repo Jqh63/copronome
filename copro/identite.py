@@ -32,7 +32,10 @@ def expediteur():
     adresse = parseaddr(settings.DEFAULT_FROM_EMAIL)[1] or settings.DEFAULT_FROM_EMAIL
     copropriete = Copropriete.courante()
     nom = f"{une_ligne(copropriete.nom)} via {PRODUIT}" if copropriete else PRODUIT
-    return formataddr((nom, adresse))
+    # « =? » ouvre un encoded-word RFC 2047 : le backend SMTP le décode
+    # (sanitize_address), un « =?utf-8?b?Cg==?= » y devient un saut de ligne
+    # et tout envoi lève ValueError. Coupé, il reste du texte.
+    return formataddr((nom.replace("=?", "= ?"), adresse))
 
 
 def espace(copropriete=None):
