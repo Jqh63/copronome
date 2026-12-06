@@ -241,6 +241,33 @@ def test_premier_president_ignore_un_president_desactive():
     assert Invitation.objects.get().email == "nouveau@example.org"
 
 
+# Invitation d'amorçage encore en attente (audit sécurité, lot 3, F2) : la
+# garde ne regardait que les présidents actifs, donc le canal d'exploitation
+# pouvait inviter un 2e président avant que le 1er n'accepte.
+def test_premier_president_refuse_si_une_invitation_president_attend():
+    call_command("inviter", "--premier-president", "p@example.org", Role.PRESIDENT)
+    with pytest.raises(CommandError, match="en attente"):
+        call_command("inviter", "--premier-president", "autre@example.org", Role.PRESIDENT)
+    assert list(Invitation.objects.values_list("email", flat=True)) == ["p@example.org"]
+    assert len(mail.outbox) == 1
+
+
+def test_premier_president_renvoie_a_la_meme_adresse():
+    call_command("inviter", "--premier-president", "p@example.org", Role.PRESIDENT)
+    call_command("inviter", "--premier-president", "P@example.org", Role.PRESIDENT)
+    assert len(mail.outbox) == 2
+
+
+def test_premier_president_ignore_une_invitation_expiree_ou_utilisee():
+    call_command("inviter", "--premier-president", "expiree@example.org", Role.PRESIDENT)
+    call_command("inviter", "--premier-president", "expiree@example.org", Role.PRESIDENT)
+    Invitation.objects.update(expire_le=timezone.now() - timedelta(seconds=1))
+    call_command("inviter", "--premier-president", "utilisee@example.org", Role.PRESIDENT)
+    Invitation.objects.filter(email="utilisee@example.org").update(utilisee_le=timezone.now())
+    call_command("inviter", "--premier-president", "nouveau@example.org", Role.PRESIDENT)
+    assert Invitation.objects.filter(email="nouveau@example.org").exists()
+
+
 def test_invitation_cree_le_compte_une_seule_fois(client, demo):
     call_command("inviter", "Nouveau@example.org", Role.MEMBRE_CS, "--url", "https://copro.example.org")
     assert len(mail.outbox) == 1
