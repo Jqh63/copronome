@@ -22,10 +22,11 @@ class IdentiteForm(forms.ModelForm):
         fields = ["nom", "commune", "code_insee", "adresse", "immatriculation"]
 
 
-@exige(ECRIRE, "structure")
+@exige(ECRIRE, "identite")
 def identite(request):
     """Identité de l'instance, saisie dans l'app par qui gère la structure
-    (président du CS, syndic non professionnel) : sans commande ni admin. Le
+    (président du CS, syndic non professionnel) sur toute la copropriété :
+    sans commande ni admin. Le
     nom s'affiche dans les mails, d'où la trace de chaque changement."""
     copropriete = Copropriete.courante()
     form = IdentiteForm(request.POST or None, instance=copropriete)

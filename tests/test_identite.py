@@ -12,7 +12,7 @@ from acces.models import Affectation, Role
 from agenda.models import JetonAgenda
 from audit.models import Action, JournalAudit
 from copro.identite import expediteur, nom_affiche
-from copro.models import Copropriete
+from copro.models import Batiment, Copropriete
 from tests.test_acces import _compte
 
 pytestmark = pytest.mark.django_db
@@ -114,6 +114,28 @@ def test_page_identite_refuse_qui_ne_gere_pas(client):
     assert "Copropriété</a>" not in client.get("/").content.decode()
     assert client.post(reverse("identite"), CHAMPS_PAGE | {"nom": "Pirate"}).status_code == 403
     assert Copropriete.courante().nom == "Les Tilleuls"
+
+
+# Affectation limitée à un bâtiment (audit sécurité, lot 3, F12) : le droit
+# « écrire structure » suffisait pour renommer toute l'instance (pages, nom
+# d'expéditeur de chaque mail).
+@pytest.mark.parametrize("role", [Role.SYNDIC_NON_PRO, Role.PRESIDENT])
+def test_page_identite_refuse_une_affectation_limitee_a_un_batiment(client, role):
+    _identite()
+    batiment = Batiment.objects.create(nom="Bâtiment B")
+    client.force_login(_compte("bat-b@example.org", role, batiment=batiment))
+    reponse = client.post(reverse("identite"), CHAMPS_PAGE | {"nom": "Syndic - action requise"})
+    assert reponse.status_code == 403
+    assert Copropriete.courante().nom == "Les Tilleuls"
+    assert "Copropriété</a>" not in client.get("/").content.decode()
+
+
+def test_page_identite_garde_l_acces_avec_une_affectation_toute_la_copro(client):
+    batiment = Batiment.objects.create(nom="Bâtiment B")
+    utilisateur = _compte("cumul@example.org", Role.PRESIDENT, batiment=batiment)
+    Affectation.objects.create(utilisateur=utilisateur, role=Role.SYNDIC_NON_PRO)
+    client.force_login(utilisateur)
+    assert client.post(reverse("identite"), CHAMPS_PAGE).status_code == 302
 
 
 def test_page_identite_valide_le_code_insee(client):
