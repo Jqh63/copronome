@@ -156,3 +156,16 @@ def test_le_signalant_n_est_pas_affiche_dans_le_detail(client, demo):
     page = client.get(reverse("incidents:detail", args=[incident.pk])).content.decode()
     assert "Création" in page and "Envoyé" in page
     assert page.count("discret@example.org") == 1, "seul l'événement ajouté ensuite garde son auteur"
+
+
+def test_lecture_des_incidents_reservee_a_la_gestion_tant_que_les_auteurs_s_affichent():
+    """Garde-fou (panel du lot 2, point 3) : le détail d'un incident affiche
+    le mail de l'auteur de chaque événement ajouté, signalant compris. Sans
+    portée tant que seuls les rôles de gestion lisent les incidents ; l'ADR
+    veut que le signalant ne soit jamais public. Ouvrir la lecture à un autre
+    rôle (copropriétaire, phase 5) impose d'abord de masquer l'auteur des
+    événements du signalant dans `incidents/detail.html`, puis d'ajuster ce test."""
+    from acces.droits import DROITS, LIRE
+
+    lecteurs = {role for role, domaines in DROITS.items() if LIRE in domaines.get("incidents", ())}
+    assert lecteurs <= {Role.ADMIN, Role.PRESIDENT, Role.MEMBRE_CS, Role.SYNDIC_NON_PRO}
