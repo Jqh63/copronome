@@ -47,6 +47,12 @@ x-app: &app
   tmpfs: [/tmp]
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
+  # Borne mémoire par conteneur, swap compris (memswap = mem : pas de swap en
+  # plus) : une instance qui fuit ou un document piégé est tuée par le noyau
+  # sans affamer le serveur partagé. 512 Mo couvrent 2 workers gunicorn et un
+  # document de 20 Mo ; à relever avec COPRONOME_GUNICORN_WORKERS.
+  mem_limit: ${COPRONOME_MEMOIRE_MAX:-512m}
+  memswap_limit: ${COPRONOME_MEMOIRE_MAX:-512m}
   environment:
     <<: *env
     COPRONOME_DB_USER: ${COPRONOME_DB_APP_USER:-copronome_app}
