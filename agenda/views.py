@@ -12,6 +12,7 @@ from acces.middleware import mfa_obligatoire
 from agenda import ical
 from agenda.forms import EvenementForm
 from agenda.models import Evenement, JetonAgenda
+from audit.models import Action, journaliser
 from copro.identite import nom_affiche
 from echeances.views import visibles as echeances_visibles
 
@@ -79,9 +80,13 @@ def lien_ical(request):
     if request.method != "POST":
         return redirect("agenda:liste")
     if "revoquer" in request.POST:
-        JetonAgenda.objects.filter(utilisateur=request.user).delete()
+        supprimes, _ = JetonAgenda.objects.filter(utilisateur=request.user).delete()
+        if supprimes:
+            journaliser(Action.LIEN_ICAL_REVOQUE, acteur=request.user)
         return redirect("agenda:liste")
+    # Le jeton n'entre jamais dans le journal : seul le fait est consigné.
     jeton = JetonAgenda.generer(request.user)
+    journaliser(Action.LIEN_ICAL_CREE, acteur=request.user)
     lien = request.build_absolute_uri(reverse("agenda:ical", args=[jeton]))
     return render(request, "agenda/lien.html", {"lien": lien})
 

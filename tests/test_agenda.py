@@ -299,3 +299,20 @@ def test_flux_ical_survit_aux_bornes_acceptees(client, demo):
     # Le flux ne sert que le récent et l'à-venir : la borne haute y figure.
     corps = _flux(client, JetonAgenda.generer(compte)).content.decode()
     assert "DTSTART:29991230T230000Z" in corps and "DTEND:29991231T225900Z" in corps
+
+
+def test_creation_et_revocation_du_lien_ical_journalisees(client, demo):
+    from audit.models import Action, JournalAudit
+
+    membre = _compte("cs@example.org", Role.MEMBRE_CS)
+    client.force_login(membre)
+    page = client.post(reverse("agenda:lien_ical"))
+    jeton = page.context["lien"].rstrip("/").rsplit("/", 1)[1]
+    creation = JournalAudit.objects.get(action=Action.LIEN_ICAL_CREE)
+    assert creation.acteur == membre
+    assert jeton not in str(creation.detail) and jeton not in creation.objet_libelle
+    client.post(reverse("agenda:lien_ical"), {"revoquer": "1"})
+    assert JournalAudit.objects.get(action=Action.LIEN_ICAL_REVOQUE).acteur == membre
+    # Révoquer sans lien n'écrit rien : le journal ne garde que ce qui s'est passé.
+    client.post(reverse("agenda:lien_ical"), {"revoquer": "1"})
+    assert JournalAudit.objects.filter(action=Action.LIEN_ICAL_REVOQUE).count() == 1
