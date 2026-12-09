@@ -29,6 +29,8 @@ class Action(models.TextChoices):
     JOURNAL_EXPORTE = "journal_exporte", "Journal d'audit exporté"
     PERSONNE_EFFACEE = "personne_effacee", "Coordonnées d'une personne effacées"
     COPROPRIETE_MODIFIEE = "copropriete_modifiee", "Identité de la copropriété modifiée"
+    LIEN_ICAL_CREE = "lien_ical_cree", "Lien iCal créé"
+    LIEN_ICAL_REVOQUE = "lien_ical_revoque", "Lien iCal révoqué"
 
 
 class JournalAuditQuerySet(models.QuerySet):
