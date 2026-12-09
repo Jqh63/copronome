@@ -106,6 +106,32 @@ def test_types_acceptes_reconnus_sur_le_contenu(contenu, attendu):
             {"Scripts/python/x.py": "import os", "content.xml": "<office/>"},
             premiere=("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
         ),
+        # Événement OpenDocument qui lance un script déjà installé chez le
+        # lecteur, sans macro embarquée (préfixe d'espace de noms libre).
+        _zip(
+            {
+                "content.xml": "<office:document-content><office:scripts><office:event-listeners>"
+                '<s:event-listener s:event-name="dom:load"'
+                ' xlink:href="vnd.sun.star.script:x?location=share"/>'
+                "</office:event-listeners></office:scripts></office:document-content>"
+            },
+            premiere=("mimetype", "application/vnd.oasis.opendocument.text"),
+        ),
+        # Lien qui appelle une macro au clic, dans les styles.
+        _zip(
+            {"content.xml": "<office/>", "styles.xml": '<a xlink:href="macro:///Standard.M.x"/>'},
+            premiere=("mimetype", "application/vnd.oasis.opendocument.text"),
+        ),
+        # Objet embarqué porteur de l'événement.
+        _zip(
+            {"content.xml": "<office/>", "Object 1/content.xml": "<script:event-listener/>"},
+            premiere=("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
+        ),
+        # XML en UTF-16 : la recherche d'octets n'y verrait rien.
+        _zip(
+            {"content.xml": "<script:event-listener/>".encode("utf-16")},
+            premiere=("mimetype", "application/vnd.oasis.opendocument.text"),
+        ),
         b"PK\x03\x04 pas une archive",
         b"",
     ],
@@ -113,6 +139,19 @@ def test_types_acceptes_reconnus_sur_le_contenu(contenu, attendu):
 def test_types_refuses(contenu):
     with pytest.raises(ValidationError):
         detecter_type(io.BytesIO(contenu))
+
+
+def test_odf_sans_script_accepte():
+    """Contrôle positif : un lien web, les mots « Macro: event-listener » en
+    texte et un contenu plus gros que le tampon de lecture passent."""
+    contenu = _zip(
+        {
+            "content.xml": '<text:a xlink:href="https://example.org/"/><text:p>Macro: event-listener</text:p>'
+            + "x" * 300_000
+        },
+        premiere=("mimetype", "application/vnd.oasis.opendocument.text"),
+    )
+    assert detecter_type(io.BytesIO(contenu)) == "application/vnd.oasis.opendocument.text"
 
 
 def _deposer(client, contenu, nom="devis.pdf", **champs):

@@ -40,6 +40,13 @@ _MACRO_ODF = ("basic/", "scripts/")
 _MACRO_DESCRIPTEURS = ("[Content_Types].xml", "word/_rels/document.xml.rels", "xl/_rels/workbook.xml.rels")
 _MACRO_MARQUES = (b"vbaproject", b"macroenabled", b"macrosheet", b"activex")
 _DESCRIPTEUR_MAX = 1_000_000
+# ODF : un événement (`event-listener`, préfixe libre) ou un lien
+# `vnd.sun.star.script:` appelle un script déjà installé chez le lecteur, sans
+# macro embarquée. Cherchés dans tout `.xml` de l'archive, objets embarqués
+# compris, en flux et sous un budget global de décompression.
+_ODF_MARQUES = (b":event-listener", b"vnd.sun.star.script:", b'"macro:', b"'macro:")
+_ODF_XML_BUDGET = 256 * 1024 * 1024
+_ODF_BLOC = 64 * 1024
 _MIMETYPE_MAX = 100  # « application/vnd.oasis.opendocument.spreadsheet » : 46 octets
 
 REFUS = "Type de fichier non accepté (PDF, PNG, JPEG, Word, Excel ou OpenDocument)."
@@ -67,6 +74,31 @@ def _porte_des_macros(archive, noms):
     return False
 
 
+def _odf_appelle_un_script(archive, noms):
+    """Vrai si un XML de l'archive porte un appel de script, n'est pas en
+    UTF-8/ASCII (une recherche d'octets n'y verrait rien) ou dépasse le budget."""
+    reste = _ODF_XML_BUDGET
+    recouvrement = max(len(m) for m in _ODF_MARQUES) - 1
+    for nom in noms:
+        if not nom.lower().endswith(".xml"):
+            continue
+        with archive.open(nom) as entree:
+            precedent = b""
+            debut = True
+            while bloc := entree.read(_ODF_BLOC):
+                reste -= len(bloc)
+                if reste < 0:  # illisible en entier : refusé par prudence
+                    return True
+                if debut and (bloc.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in bloc[:4]):
+                    return True
+                debut = False
+                fenetre = (precedent + bloc).lower()
+                if any(marque in fenetre for marque in _ODF_MARQUES):
+                    return True
+                precedent = fenetre[-recouvrement:]
+    return False
+
+
 def _type_archive(fichier):
     try:
         with zipfile.ZipFile(fichier) as archive:
@@ -87,6 +119,8 @@ def _type_archive(fichier):
                 if len(brut) <= _MIMETYPE_MAX:
                     type_odf = brut.decode("ascii", "replace").strip()
                     if type_odf in _ODF:
+                        if _odf_appelle_un_script(archive, noms):
+                            raise ValidationError("Document à macros refusé.")
                         return type_odf
             if "[Content_Types].xml" in noms:
                 for principal, type_ooxml in _OOXML.items():
