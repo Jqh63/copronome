@@ -200,6 +200,21 @@ def test_figes_mail_ajoute_refuse():
     assert any("mail" in e for e in r.ecarts_figes(ancien, r.valider(donnees(instance(), mail=MAIL))))
 
 
+# Gel contourné en deux poses (scan claude-security du 2026-12-11, F1) : un
+# registre vidé de ses instances levait le gel, la pose suivante changeait
+# `[mail] relais`. Une instance posée ne quitte plus le registre par le canal
+# (état `supprimee` : la ligne reste, cf. registre.exemple.toml).
+def test_instance_retiree_refusee():
+    ancien = r.valider(donnees(instance(), mail=MAIL))
+    ecarts = r.ecarts_figes(ancien, r.valider(donnees(mail=MAIL)))
+    assert any("iaaaa0000bbbb" in e and "retir" in e for e in ecarts)
+
+
+def test_instance_supprimee_gardee_admise():
+    ancien = r.valider(donnees(instance(), mail=MAIL))
+    assert r.ecarts_figes(ancien, r.valider(donnees(instance(etat="supprimee"), mail=MAIL))) == []
+
+
 def test_cli_comparer(tmp_path, capsys):
     ancien, nouveau = tmp_path / "a.toml", tmp_path / "n.toml"
     ancien.write_text(EXEMPLE.read_text())

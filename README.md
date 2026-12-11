@@ -115,7 +115,7 @@ Il crée enfin le compte `deploiement`. Sa clé (`restrict`, commande forcée) n
 Routes d'écriture, une à la fois (verrou) :
 
 ```bash
-ssh <alias> registre-poser < registre.toml        # vérifié (registre verifier) avant d'être posé, 64 Kio au plus ; domaine et [mail] figés dès qu'une instance existe
+ssh <alias> registre-poser < registre.toml        # vérifié (registre verifier) avant d'être posé, 64 Kio au plus ; domaine et [mail] figés dès qu'une instance existe, aucune instance retirée (état `supprimee`)
 ssh <alias> deployer-base                         # pg_hba depuis le registre, cluster démarré, pg_hba relu
 ssh <alias> deployer-frontal                      # Caddyfile depuis le registre, frontal démarré et rechargé
 ssh <alias> deployer-instance <id>                # instance active à l'image approuvée (ghcr.io/jqh63/copronome@sha256:<digest>)
