@@ -191,6 +191,19 @@ def test_registre_domaine_et_mail_figes(lancer, registre_pose, contenu):
     assert [f.name for f in registre_pose.parent.iterdir()] == ["registre.toml"]
 
 
+def test_registre_vide_puis_mail_piege_refuse(lancer, registre_pose):
+    """F1 du 2026-12-11 : vider le registre ne lève pas le gel de `[mail]`."""
+    vide = 'version = 1\ndomaine = "copro.example.org"\n'
+    res, _ = lancer("registre-poser", vide)
+    assert res.returncode == 2
+    assert "retirée" in res.stderr
+    assert registre_pose.read_text() == REGISTRE
+    piege = vide + '\n[mail]\nrelais = "smtp.piege.example"\nport = 587\nexpediteur = "n@copro.example.org"\n'
+    res, _ = lancer("registre-poser", piege)
+    assert res.returncode == 2
+    assert registre_pose.read_text() == REGISTRE
+
+
 def test_registre_instance_ajoutee_posee(lancer, registre_pose):
     ajout = REGISTRE + '\n[[instance]]\nid = "i0c0c0c0c0c0c"\nslug = "les-pins"\nnom = "Les Pins"\n'
     ajout += 'commune = "Riom"\netat = "active"\n'
