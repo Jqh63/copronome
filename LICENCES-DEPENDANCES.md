@@ -13,7 +13,7 @@ Inventaire de ce que l'image de Copronome embarque, tenu à jour avec `requireme
 | cffi | 2.1.1 | MIT-0 | |
 | cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | au choix |
 | django | 5.2.19 | BSD-3-Clause | |
-| django-allauth | 65.23.0 | MIT | |
+| django-allauth | 65.23.1 | MIT | |
 | fido2 | 2.2.1 | BSD-2-Clause | `fido2/hid/*` sous Apache-2.0, `public_suffix_list.dat` sous MPL-2.0 (fichiers du paquet) |
 | gunicorn | 27.0.1 | MIT | relevé sur PyPI (absent du venv de développement) |
 | psycopg | 3.3.9 | LGPL-3.0-only | bibliothèque utilisée sans modification |
