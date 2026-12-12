@@ -98,11 +98,21 @@ def test_journaux_cent_lignes_par_defaut(lancer):
     assert appels == ["docker logs --timestamps --tail 100 copronome-frontal-caddy-1"]
 
 
-def test_etat_lit_sans_ecrire(lancer):
-    res, appels = lancer("etat")
+def test_etat_lit_sans_ecrire(lancer, tmp_path):
+    absent = str(tmp_path / "pas-de-drapeau")
+    res, appels = lancer("etat", env_plus={"COPRONOME_DRAPEAU_REDEMARRAGE": absent})
     assert res.returncode == 0, res.stderr
     assert [a.split()[0] for a in appels] == ["uptime", "free", "df", "docker"]
     assert appels[-1].startswith("docker ps -a")
+    assert "redemarrage requis : non" in res.stdout
+
+
+def test_etat_signale_le_redemarrage_requis(lancer, tmp_path):
+    drapeau = tmp_path / "reboot-required"
+    drapeau.write_text("*** System restart required ***\n")
+    res, _ = lancer("etat", env_plus={"COPRONOME_DRAPEAU_REDEMARRAGE": str(drapeau)})
+    assert res.returncode == 0, res.stderr
+    assert "redemarrage requis : OUI" in res.stdout
 
 
 @pytest.mark.parametrize(
