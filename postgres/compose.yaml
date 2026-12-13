@@ -23,7 +23,17 @@ services:
     container_name: copronome-postgres
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
-    command: ["postgres", "-c", "hba_file=/etc/copronome-postgres/pg_hba.conf"]
+    # Pas de texte de requête au journal : `docker logs` est lisible par le
+    # canal deploiement (route journaux), et STATEMENT/DETAIL d'une requête en
+    # échec porteraient des données de copropriétaires en clair.
+    command:
+      - postgres
+      - -c
+      - hba_file=/etc/copronome-postgres/pg_hba.conf
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_error_verbosity=terse
     environment:
       POSTGRES_PASSWORD: ${COPRONOME_POSTGRES_PASSWORD:?COPRONOME_POSTGRES_PASSWORD manquant (postgres.env)}
     volumes:

@@ -3,6 +3,7 @@
 Le SQL est rejoué contre un vrai Postgres par docker/essai-conteneurs.sh (CI)."""
 
 import stat
+from pathlib import Path
 
 import pytest
 
@@ -114,3 +115,12 @@ def test_main(tmp_path, capsys):
     assert "CREATE DATABASE" in capsys.readouterr().out
     assert p.main(["sql", str(tmp_path / "absent.env")]) == 1
     assert p.main(["autre"]) == 2
+
+
+# Journal du cluster lisible par le canal deploiement (route `journaux`) :
+# STATEMENT/DETAIL d'une requête en échec y portaient des valeurs de
+# copropriétaires (scan du 2026-12-11, vérifié le 2026-12-13).
+def test_cluster_ne_journalise_pas_le_texte_des_requetes():
+    compose = (Path(__file__).resolve().parent.parent / "postgres" / "compose.yaml").read_text()
+    assert "- log_min_error_statement=panic" in compose
+    assert "- log_error_verbosity=terse" in compose

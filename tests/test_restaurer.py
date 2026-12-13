@@ -109,6 +109,12 @@ def test_projet_nomme_le_volume(faux):
     assert "copronome-essai-x_media:/fichiers" in journal(faux)
 
 
+def _manifeste(sauvegarde, **champs):
+    chemin = sauvegarde / "MANIFESTE"
+    manifeste = json.loads(chemin.read_text()) | champs
+    chemin.write_text(json.dumps(manifeste))
+
+
 @pytest.mark.parametrize(
     ("alterer", "message"),
     [
@@ -116,6 +122,11 @@ def test_projet_nomme_le_volume(faux):
         (lambda d: (d / "fichiers.tar.age").unlink(), "fichiers.tar.age absent ou altéré"),
         (lambda d: (d / "MANIFESTE").write_text("{"), "manifeste illisible"),
         (lambda d: (d / "MANIFESTE").write_text('{"format": 2}'), "format 2 inconnu"),
+        # Champs imprimés au terminal de l'opérateur (scan du 2026-12-11,
+        # vérifié le 2026-12-13) : séquences d'échappement refusées.
+        (lambda d: _manifeste(d, instance="x\x1b]52;c;cGF5bG9hZA==\x07"), "instance invalide"),
+        (lambda d: _manifeste(d, horodatage="\x1b[2J20261211"), "horodatage invalide"),
+        (lambda d: _manifeste(d, instance=None), "instance invalide"),
     ],
 )
 def test_manifeste_verifie_avant_tout(faux, alterer, message):

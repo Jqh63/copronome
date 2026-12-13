@@ -222,3 +222,34 @@ def test_cli_comparer(tmp_path, capsys):
     assert r.main(["comparer", str(ancien), str(ancien)]) == 0
     assert r.main(["comparer", str(ancien), str(nouveau)]) == 1
     assert "[mail]" in capsys.readouterr().err
+
+
+# Slug détourné par le canal (scan claude-security du 2026-12-11, candidat C9,
+# vérifié le 2026-12-13) : le gel ne couvrait pas les slugs, le canal pouvait
+# rendre le slug d'une copro vivante à une instance qu'il contrôle.
+def test_slug_reattribue_a_une_autre_instance_refuse():
+    ancien = r.valider(donnees(instance(), mail=MAIL))
+    renommee = instance(slug="tilleuls-bis")
+    intruse = instance(id="icccc1111dddd", slug="les-tilleuls-vichy", nom="Intruse")
+    ecarts = r.ecarts_figes(ancien, r.valider(donnees(renommee, intruse, mail=MAIL)))
+    assert any("iaaaa0000bbbb" in e and "les-tilleuls-vichy" in e for e in ecarts)
+
+
+def test_ancien_slug_efface_refuse():
+    ancien = r.valider(donnees(instance(slug="tilleuls", anciens_slugs=["les-tilleuls-vichy"]), mail=MAIL))
+    ecarts = r.ecarts_figes(ancien, r.valider(donnees(instance(slug="tilleuls"), mail=MAIL)))
+    assert any("les-tilleuls-vichy" in e for e in ecarts)
+
+
+def test_renommage_qui_garde_l_ancien_slug_admis():
+    ancien = r.valider(donnees(instance(), mail=MAIL))
+    renommee = instance(slug="tilleuls", anciens_slugs=["les-tilleuls-vichy"])
+    assert r.ecarts_figes(ancien, r.valider(donnees(renommee, mail=MAIL))) == []
+
+
+# Identifiant qui prend le nom d'un service d'infrastructure (candidat C5) :
+# l'alias `copronome-<id>` de l'app sur le réseau `frontal` doublerait
+# `copronome-postgres`, l'hôte de base de toutes les instances.
+@pytest.mark.parametrize("iid", sorted(r.IDS_RESERVES))
+def test_identifiant_d_infrastructure_refuse(iid):
+    assert any("réservé" in x for x in erreurs(donnees(instance(id=iid))))
