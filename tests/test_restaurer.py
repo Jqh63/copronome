@@ -111,7 +111,8 @@ def test_restauration_complete(faux):
     assert "--no-owner --no-acl" in lignes[restore]
     assert "mdp-proprietaire-du-banc" not in journal(faux)
     assert (faux / "journal.pg_restore.pgpassword").read_text() == "mdp-proprietaire-du-banc"
-    assert (faux / "journal.tar.pgpassword").read_text() == "<absent>", "le mot de passe ne va qu'à pg_restore"
+    # Le mot de passe ne va qu'à pg_restore.
+    assert (faux / "journal.tar.pgpassword").read_text() == "<absent>"
     assert f"--network none --entrypoint tar -v copronome-{IID}_media:/fichiers " in lignes[tar]
     assert "sha256:image-du-cluster -C /fichiers -xpf -" in lignes[tar]
 
