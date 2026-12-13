@@ -7,6 +7,7 @@ lancent le vrai code d'exploitation du dépôt (registre, creer, postgres).
 
 import stat
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -414,3 +415,44 @@ def test_inviter_exige_l_instance(lancer):
     assert res.returncode == 2
     assert "absente" in res.stderr
     assert appels == []
+
+
+# Verrou tenu sans fin (scan claude-security du 2026-12-11, vérifié le
+# 2026-12-13) : registre-poser prenait le verrou puis lisait l'entrée sans
+# délai ; un client qui n'envoie jamais de fin bloquait pins et sauvegardes.
+def test_registre_poser_lit_l_entree_avant_le_verrou_et_sous_delai(tmp_path):
+    verrou = tmp_path / "verrou"
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "COPRONOME_SERVEUR_DIR": str(tmp_path / "serveur"),
+        "COPRONOME_CODE_DIR": str(DEPOT),
+        "COPRONOME_CONF_DIR": str(tmp_path / "conf"),
+        "COPRONOME_DONNEES_DIR": str(tmp_path / "donnees"),
+        "COPRONOME_VERROU": str(verrou),
+        "COPRONOME_PIN_ETAT": str(tmp_path / "pin"),
+        "COPRONOME_LECTURE_DELAI": "2",
+        "SSH_ORIGINAL_COMMAND": "registre-poser",
+    }
+    # bash absolu, script versionné du dépôt ; l'entrée reste ouverte exprès
+    proc = subprocess.Popen(  # noqa: S603
+        ["/bin/bash", str(AIGUILLAGE)],
+        env=env,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        time.sleep(0.7)
+        libre = subprocess.run(  # noqa: S603
+            ["/usr/bin/flock", "-n", str(verrou), "true"], check=False
+        ).returncode
+        assert libre == 0, "verrou pris pendant l'attente de l'entrée"
+        proc.wait(timeout=10)  # entrée toujours ouverte : seul le délai l'arrête
+        err = proc.stderr.read()
+    finally:
+        proc.kill()
+        proc.stdin.close()
+    assert proc.returncode != 0
+    assert "délai" in err
+    assert not (tmp_path / "conf" / "registre.toml").exists()
