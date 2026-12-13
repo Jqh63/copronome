@@ -124,3 +124,12 @@ def test_cluster_ne_journalise_pas_le_texte_des_requetes():
     compose = (Path(__file__).resolve().parent.parent / "postgres" / "compose.yaml").read_text()
     assert "- log_min_error_statement=panic" in compose
     assert "- log_error_verbosity=terse" in compose
+
+
+# La sonde tournait en root : `pg_isready -U postgres` échouait au peer et
+# journalisait un FATAL toutes les 5 s (~17 000 lignes/j, vu le 2026-12-13),
+# qui noyait le journal lu par la route `journaux`. pg_isready rendait quand
+# même 0 (serveur joignable) : le conteneur restait « healthy ».
+def test_sonde_de_sante_sous_l_utilisateur_postgres():
+    compose = (Path(__file__).resolve().parent.parent / "postgres" / "compose.yaml").read_text()
+    assert 'test: ["CMD", "gosu", "postgres", "pg_isready", "-q"]' in compose
