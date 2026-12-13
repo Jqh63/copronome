@@ -1,6 +1,9 @@
 """Frontal Caddy généré depuis le registre (exploitation/frontal.py), ADR § 2."""
 
+import re
 from pathlib import Path
+
+import pytest
 
 from copronome.journal import PREFIXES_A_JETON
 from exploitation import frontal as f
@@ -68,7 +71,7 @@ def test_options_de_securite():
 def test_journal_masque_les_memes_prefixes_que_django():
     conf = f.generer(reg())
     ligne = next(x for x in conf.splitlines() if "request>uri regexp" in x)
-    assert "^/(" + "|".join(PREFIXES_A_JETON) + ")/[^?]* /${1}/[jeton]" in ligne
+    assert "/(" + "|".join(PREFIXES_A_JETON) + ")/[^?&]* /${1}/[jeton]" in ligne
     for entete in ("Referer", "Cookie", "Authorization"):
         assert f"request>headers>{entete} delete" in conf
     assert "resp_headers>Set-Cookie delete" in conf
@@ -94,3 +97,27 @@ def test_cli(tmp_path, capsys):
     assert f.main([str(EXEMPLE), str(tmp_path / "absent" / "Caddyfile")]) == 1
     assert f.main([str(EXEMPLE), str(sortie), "--autre"]) == 2
     assert f.main([str(EXEMPLE)]) == 2
+
+
+def _filtres(conf, cible):
+    """(motif, remplacement) des filtres `regexp` de Caddy sur `cible`, en Python."""
+    for ligne in conf.splitlines():
+        mots = ligne.split()
+        if mots[:2] == [cible, "regexp"]:
+            yield re.compile(mots[2]), mots[3].replace("${1}", r"\1")
+
+
+# Jeton d'invitation recopié dans `?next=` par la redirection vers la
+# connexion (acces/views.py) : le filtre ancré `^/…` ne le masquait ni dans
+# l'URI suivante ni dans l'en-tête Location (scan du 2026-12-11, vérifié le
+# 2026-12-13). Le motif reste du RE2 simple, que `re` lit à l'identique.
+@pytest.mark.parametrize("cible", ["request>uri", "resp_headers>Location"])
+def test_journal_masque_le_jeton_recopie_dans_next(cible):
+    conf = f.generer(reg())
+    filtres = list(_filtres(conf, cible))
+    assert filtres, f"aucun filtre sur {cible}"
+    valeur = "/compte/login/?next=/invitation/JETONSECRET123"
+    for motif, remplacement in filtres:
+        valeur = motif.sub(remplacement, valeur)
+    assert "JETONSECRET123" not in valeur
+    assert valeur == "/compte/login/?next=/invitation/[jeton]"
