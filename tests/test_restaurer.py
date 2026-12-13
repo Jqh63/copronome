@@ -29,6 +29,7 @@ if "psql" in a:
 if "pg_restore" in a or a[-1] == "-":
     recu = sys.stdin.buffer.read()
     nom = "pg_restore" if "pg_restore" in a else "tar"
+    open(journal + "." + nom + ".pgpassword", "w").write(os.environ.get("PGPASSWORD", "<absent>"))
     open(journal + "." + nom, "wb").write(recu)
     if echec == nom:
         sys.stderr.write(nom + ": erreur de restauration\\n"); sys.exit(1)
@@ -78,6 +79,7 @@ def env(**autres):
         "COPRONOME_INSTANCE_ID": IID,
         "COPRONOME_DB_NAME": f"copronome_{IID}",
         "COPRONOME_DB_OWNER": f"copronome_{IID}_proprietaire",
+        "COPRONOME_DB_PASSWORD": "mdp-proprietaire-du-banc",
     } | autres
 
 
@@ -98,8 +100,18 @@ def test_restauration_complete(faux):
     restore = next(i for i, ligne in enumerate(lignes) if "pg_restore" in ligne)
     tar = next(i for i, ligne in enumerate(lignes) if ligne.endswith("-xpf -"))
     assert restore < tar, "base avant fichiers"
-    assert f"--role=copronome_{IID}_proprietaire --exit-on-error -d copronome_{IID}" in lignes[restore]
+    # Constat #1 (scan 2026-12-11) : pg_restore connecté en superuser (peer
+    # postgres) ; --role n'est qu'un SET ROLE qu'une archive forgée défait.
+    # Désormais : connexion du propriétaire de l'instance (non superuser), mot
+    # de passe par l'environnement, jamais en argument.
+    assert "-u postgres" not in lignes[restore] and "--role" not in lignes[restore]
+    assert "exec -i -e PGPASSWORD copronome-postgres pg_restore" in lignes[restore]
+    assert f"-h 127.0.0.1 -U copronome_{IID}_proprietaire" in lignes[restore]
+    assert f"--single-transaction --exit-on-error -d copronome_{IID}" in lignes[restore]
     assert "--no-owner --no-acl" in lignes[restore]
+    assert "mdp-proprietaire-du-banc" not in journal(faux)
+    assert (faux / "journal.pg_restore.pgpassword").read_text() == "mdp-proprietaire-du-banc"
+    assert (faux / "journal.tar.pgpassword").read_text() == "<absent>", "le mot de passe ne va qu'à pg_restore"
     assert f"--network none --entrypoint tar -v copronome-{IID}_media:/fichiers " in lignes[tar]
     assert "sha256:image-du-cluster -C /fichiers -xpf -" in lignes[tar]
 
