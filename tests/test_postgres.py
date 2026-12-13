@@ -132,4 +132,4 @@ def test_cluster_ne_journalise_pas_le_texte_des_requetes():
 # même 0 (serveur joignable) : le conteneur restait « healthy ».
 def test_sonde_de_sante_sous_l_utilisateur_postgres():
     compose = (Path(__file__).resolve().parent.parent / "postgres" / "compose.yaml").read_text()
-    assert 'test: ["CMD", "su-exec", "postgres", "pg_isready", "-q"]' in compose
+    assert 'test: ["CMD", "gosu", "postgres", "pg_isready", "-q"]' in compose
