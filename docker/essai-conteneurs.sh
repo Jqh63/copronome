@@ -312,4 +312,11 @@ PY
 ) || echec "R restaurée : droits"
 grep -qF "ROLE=copronome_${R}_app INSERT=True UPDATE=False TRIGGER=1" <<<"$droits_r" || echec "R restaurée : $droits_r"
 
+# Sonde de santé du cluster sous l'utilisateur postgres : aucun échec
+# d'authentification au journal après plusieurs minutes de sondes (5 s).
+journal_pg=$(pg logs --no-color 2>&1) || echec "lecture du journal du cluster"
+if grep -q "authentication failed" <<<"$journal_pg"; then
+    echec "journal du cluster : la sonde de santé échoue à s'authentifier"
+fi
+
 echo "essai des conteneurs : OK"
