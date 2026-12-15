@@ -103,8 +103,10 @@ def test_etat_lit_sans_ecrire(lancer, tmp_path):
     absent = str(tmp_path / "pas-de-drapeau")
     res, appels = lancer("etat", env_plus={"COPRONOME_DRAPEAU_REDEMARRAGE": absent})
     assert res.returncode == 0, res.stderr
-    assert [a.split()[0] for a in appels] == ["uptime", "free", "df", "docker"]
-    assert appels[-1].startswith("docker ps -a")
+    assert [a.split()[0] for a in appels] == ["uptime", "free", "df", "docker", "docker"]
+    assert appels[-2].startswith("docker ps -a")
+    # Marge mémoire sous la borne de 512 Mo : instantané, sans flux.
+    assert appels[-1].startswith("docker stats --no-stream")
     assert "redemarrage requis : non" in res.stdout
 
 
