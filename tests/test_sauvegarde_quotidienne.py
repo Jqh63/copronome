@@ -95,7 +95,7 @@ def test_toutes_les_actives_sauvegardees(tmp_path, racine):
     assert res.returncode == 0, res.stderr
     dest = racine / "srv/copronome/sauvegardes"
     assert appels == [
-        f"sauvegarder {racine}/srv/copronome/instances/{i}/instance.env {dest} --garder 14" for i in (A, B)
+        f"sauvegarder {racine}/srv/copronome/instances/{i}/instance.env {dest} --garder 3" for i in (A, B)
     ]
     assert dernier[1:] == ["OK", "2", "0", "0"]
 
