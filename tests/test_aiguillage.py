@@ -14,7 +14,7 @@ import pytest
 
 DEPOT = Path(__file__).resolve().parent.parent
 AIGUILLAGE = DEPOT / "exploitation" / "serveur" / "aiguillage.sh"
-FAUX = ["docker", "logger", "uptime", "free", "df", "apt", "sha256sum"]
+FAUX = ["docker", "logger", "uptime", "free", "df", "apt", "sha256sum", "systemctl", "systemd-run"]
 ID = "i3f9a0c1d2e4b"
 DIGEST = "0123456789abcdef" * 4
 REGISTRE = f"""version = 1
@@ -49,11 +49,18 @@ def lancer(tmp_path):
         if nom == "docker":
             # `docker exec -i … psql` : garde le SQL reçu sur l'entrée standard.
             script += f'[ "$1 $2" = "exec -i" ] && cat >> "{tmp_path / "psql"}"\nexit 0\n'
+        if nom == "systemctl":
+            # `is-active` : unité active seulement si le fichier témoin existe.
+            script += f'[ "$1" = "is-active" ] && [ ! -e "{tmp_path / "apt-actif"}" ] && exit 3\nexit 0\n'
         faux.write_text(script)
         faux.chmod(faux.stat().st_mode | stat.S_IXUSR)
 
+    uptime = tmp_path / "uptime"
+    uptime.write_text("86400.52 170000.10\n")
+
     def _lancer(commande, entree="", env_plus=None):
         env = {
+            "COPRONOME_UPTIME_FICHIER": str(uptime),
             "PATH": f"{bin_dir}:/usr/bin:/bin",
             "COPRONOME_SERVEUR_DIR": str(tmp_path / "serveur"),
             "COPRONOME_CODE_DIR": str(DEPOT),
@@ -364,6 +371,7 @@ def instance_creee(tmp_path):
 def test_inviter_transmet_adresse_et_role(lancer, instance_creee):
     res, appels = lancer(f"inviter {ID}", "president@example.org president\n")
     assert res.returncode == 0, res.stderr
+    assert f"inviter {ID} : president@example.org president" in lancer.journal
     assert appels == [
         f"docker compose -f {DEPOT}/compose.yaml -p copronome-{ID} --env-file {instance_creee} "
         "exec -T app /app/docker/entrypoint.sh inviter --premier-president president@example.org president"
@@ -391,6 +399,8 @@ def test_inviter_refuse_tout_role_autre_que_president(lancer, instance_creee, ro
         "pas-une-adresse president",
         "a@b president",  # domaine sans point
         "$(reboot)@example.org president",
+        "--aide@example.org president",  # prise pour une option
+        "-x@example.org president",
         "x;id@example.org president",
         "a@example.org`id` president",
         "a@example.org president\x00",
@@ -458,3 +468,60 @@ def test_registre_poser_lit_l_entree_avant_le_verrou_et_sous_delai(tmp_path):
     assert proc.returncode != 0
     assert "délai" in err
     assert not (tmp_path / "conf" / "registre.toml").exists()
+
+
+def test_redemarrer_differe_sous_le_verrou_du_canal(lancer, tmp_path):
+    res, appels = lancer("redemarrer")
+    assert res.returncode == 0, res.stderr
+    assert "demarrage avant : " in res.stdout
+    assert appels == [
+        "systemctl is-active --quiet apt-daily-upgrade.service",
+        "systemd-run --quiet --on-active=15 --unit=copronome-redemarrage "
+        f"/usr/bin/flock -w 1800 {tmp_path / 'verrou'} /bin/systemctl reboot",
+    ]
+
+
+def test_redemarrer_refuse_pendant_une_mise_a_jour_apt(lancer, tmp_path):
+    (tmp_path / "apt-actif").touch()
+    res, appels = lancer("redemarrer")
+    assert res.returncode == 2
+    assert "mise à jour apt en cours" in res.stderr
+    assert not any(a.startswith("systemd-run") for a in appels)
+
+
+def test_redemarrer_refuse_pendant_une_ecriture(lancer, tmp_path):
+    verrou = tmp_path / "verrou"
+    verrou.touch()
+    # Un autre détenteur du verrou (écriture, sauvegarde ou tir du pin).
+    tient = subprocess.Popen(["flock", str(verrou), "sleep", "5"])  # noqa: S603, S607
+    try:
+        time.sleep(0.3)
+        res, appels = lancer("redemarrer")
+    finally:
+        tient.kill()
+        tient.wait()
+    assert res.returncode == 2
+    assert "une autre écriture est en cours" in res.stderr
+    assert appels == []
+
+
+@pytest.mark.parametrize("commande", ["redemarrer maintenant", "redemarrer force", "redemarrer 0"])
+def test_redemarrer_sans_argument(lancer, commande):
+    res, appels = lancer(commande)
+    assert res.returncode == 2
+    assert appels == []
+
+
+def test_etat_montre_l_identifiant_de_demarrage(lancer):
+    res, _ = lancer("etat")
+    assert res.returncode == 0, res.stderr
+    assert "demarrage : " in res.stdout
+
+
+def test_redemarrer_refuse_juste_apres_un_demarrage(lancer, tmp_path):
+    jeune = tmp_path / "uptime-jeune"
+    jeune.write_text("120.00 200.00\n")
+    res, appels = lancer("redemarrer", env_plus={"COPRONOME_UPTIME_FICHIER": str(jeune)})
+    assert res.returncode == 2
+    assert "démarré il y a 120 s" in res.stderr
+    assert appels == []
