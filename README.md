@@ -119,6 +119,7 @@ ssh <alias> registre-poser < registre.toml        # vérifié (registre verifier
 ssh <alias> deployer-base                         # pg_hba depuis le registre, cluster démarré, pg_hba relu
 ssh <alias> deployer-frontal                      # Caddyfile depuis le registre, frontal démarré et rechargé
 ssh <alias> deployer-instance <id>                # instance active à l'image approuvée (ghcr.io/jqh63/copronome@sha256:<digest>)
+ssh <alias> redemarrer                            # redémarrage dans 15 s, détaché, sous le verrou (une sauvegarde ou un tir en cours finit d'abord) ; refusé pendant une mise à jour apt et dans les 10 min après un démarrage ; preuve : `etat` (ligne `demarrage` différente)
 ```
 
 Route de l'app, hors verrou :
