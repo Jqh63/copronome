@@ -1,8 +1,167 @@
-body { font-family: system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 0 1rem; line-height: 1.5; }
-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding: 1rem 0; border-bottom: 1px solid #ccc; }
-header a { text-decoration: none; color: inherit; }
-header .marque { font-weight: bold; }
-header nav ul { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: 0; padding: 0; list-style: none; }
-header nav a[aria-current="page"] { text-decoration: underline; }
-header .compte { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
-header .compte form { margin: 0; }
+/* Copronome — feuille de style unique.
+   Public visé : copropriétaires souvent âgés et peu technophiles. D'où : texte de 18 px
+   (17 px sur téléphone), contraste d'au moins 7:1 pour le texte (WCAG AAA), zones
+   cliquables d'au moins 48 px, focus clavier très visible, sens jamais porté par la
+   couleur seule. Aucun style inline (CSP stricte) : tout passe par ce fichier.
+   Les gabarits n'ont presque pas de classes : le contenu de <main> est habillé par
+   sélecteurs d'éléments ; les classes ne servent qu'à la structure (en-tête, menu, pied). */
+
+:root {
+  --fond: #faf7f2;      /* crème chaud, moins éblouissant que le blanc */
+  --carte: #ffffff;
+  --texte: #1f2937;     /* 13,7:1 sur le fond */
+  --doux: #4b5563;      /* 7,1:1 sur le fond */
+  --bord: #8a8f98;      /* 3:1, seuil des composants (champs, cadres) */
+  --trait: #e5e0d8;     /* séparateurs décoratifs */
+  --prim: #0f5c5c;      /* sarcelle, 7,3:1 sur le fond ; blanc dessus 7,8:1 */
+  --prim-fonce: #0b4747;
+  --prim-clair: #e0efee;
+  --succes-fond: #dcfce7; --succes: #14532d; --succes-bord: #15803d;
+  --erreur-fond: #fee2e2; --erreur: #7f1d1d; --erreur-bord: #b91c1c;
+  --info-fond: #dbeafe; --info: #1e3a8a; --info-bord: #1d4ed8;
+  --rayon: 12px;
+}
+
+* { box-sizing: border-box; }
+html { font-size: 112.5%; } /* 18 px */
+body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--texte);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.55;
+}
+
+a { color: var(--prim); text-underline-offset: 0.15em; }
+a:hover { color: var(--prim-fonce); text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--texte); outline-offset: 3px; }
+
+.evitement { position: absolute; left: -999rem; }
+.evitement:focus { left: 1rem; top: 1rem; z-index: 10; padding: 0.75rem 1rem; background: var(--carte); }
+
+/* En-tête */
+.entete { background: var(--carte); border-bottom: 1px solid var(--bord); }
+.entete .dedans {
+  max-width: 64rem; margin: 0 auto; padding: 0.75rem 1rem;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem;
+}
+.marque { font-weight: 700; font-size: 1.15rem; color: var(--texte); text-decoration: none; }
+.compte { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; color: var(--doux); }
+.compte a:not(.bouton) { color: var(--doux); }
+.compte form { margin: 0; }
+
+/* Menu : barre sur grand écran */
+.nav { border-top: 1px solid var(--trait); }
+.nav ul { max-width: 64rem; margin: 0 auto; padding: 0 1rem; display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; }
+.nav a {
+  display: flex; align-items: center; min-height: 48px; padding: 0 0.9rem;
+  color: var(--texte); text-decoration: none; font-weight: 500;
+  border-bottom: 4px solid transparent;
+}
+.nav a:hover { border-bottom-color: var(--bord); }
+.nav a[aria-current="page"] { border-bottom-color: var(--prim); color: var(--prim); font-weight: 700; }
+
+/* Menu repliable sur téléphone (<details> natif : aucun script) */
+.menu-mobile { display: none; }
+
+/* Boutons : <button>, <input type=submit> et liens .bouton */
+button, input[type="submit"], .bouton {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 48px; padding: 0.6rem 1.25rem;
+  border: 2px solid var(--prim); border-radius: 10px;
+  background: var(--prim); color: #fff;
+  font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+button:hover, input[type="submit"]:hover, .bouton:hover { background: var(--prim-fonce); border-color: var(--prim-fonce); color: #fff; }
+button.second, .bouton.second { background: var(--carte); color: var(--prim); }
+button.second:hover, .bouton.second:hover { background: var(--prim-clair); color: var(--prim-fonce); }
+
+/* Contenu */
+main { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+h1 { font-size: 1.75rem; line-height: 1.25; margin: 0.25rem 0 1rem; }
+h2 { font-size: 1.3rem; line-height: 1.3; margin: 2rem 0 0.75rem; }
+h3 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+p, ul, ol, dl { margin: 0 0 1rem; }
+img { max-width: 100%; height: auto; }
+
+dl { background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 0.5rem 1.25rem; }
+dt { font-weight: 700; margin-top: 0.75rem; }
+dd { margin: 0 0 0.75rem; }
+
+/* Formulaires (rendu Django form.as_p : <p><label> <input> <span class="helptext">) */
+form p { margin: 0 0 1.25rem; }
+label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="hidden"]), select, textarea {
+  width: 100%; max-width: 36rem; min-height: 48px; padding: 0.6rem 0.75rem;
+  border: 2px solid var(--bord); border-radius: 8px; background: var(--carte);
+  color: var(--texte); font: inherit;
+}
+input[type="checkbox"], input[type="radio"] { width: 1.4rem; height: 1.4rem; margin-right: 0.5rem; vertical-align: middle; accent-color: var(--prim); }
+input[type="file"] { padding: 0.5rem; }
+textarea { min-height: 8rem; }
+input:focus, select:focus, textarea:focus { border-color: var(--prim); }
+.helptext { display: block; margin-top: 0.35rem; color: var(--doux); }
+.errorlist { list-style: none; margin: 0 0 0.5rem; padding: 0.5rem 0.75rem; background: var(--erreur-fond); color: var(--erreur); border-left: 4px solid var(--erreur-bord); border-radius: 6px; font-weight: 600; }
+.errorlist li::before { content: "! "; }
+
+/* Tableaux : défilement horizontal sur petit écran plutôt que colonnes écrasées */
+table {
+  display: block; max-width: 100%; overflow-x: auto;
+  border-collapse: collapse; margin: 0 0 1.5rem;
+  background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon);
+}
+th, td { padding: 0.75rem 1rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--trait); }
+thead th { background: var(--prim-clair); color: var(--texte); font-weight: 700; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+td:first-child { min-width: 11rem; }
+tbody tr:hover { background: #f6f3ee; }
+
+/* Messages de confirmation ou d'erreur (django.contrib.messages) : symbole + texte, pas seulement la couleur */
+.messages { margin: 0 0 1.25rem; }
+.message {
+  margin: 0 0 0.5rem; padding: 1rem 1.25rem; border-radius: var(--rayon); font-weight: 600;
+  background: var(--info-fond); color: var(--info); border: 2px solid var(--info-bord);
+}
+.message::before { content: "ℹ  "; }
+.message.success { background: var(--succes-fond); color: var(--succes); border-color: var(--succes-bord); }
+.message.success::before { content: "✓  "; }
+.message.error, .message.warning { background: var(--erreur-fond); color: var(--erreur); border-color: var(--erreur-bord); }
+.message.error::before, .message.warning::before { content: "!  "; }
+
+/* Pages de compte d'allauth (connexion, second facteur) : leur gabarit n'a ni en-tête ni <main>.
+   Marges minimales ici ; leur refonte vient avec l'étape « parcours ». */
+body:not(:has(.entete)) { max-width: 36rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+
+/* Pied de page */
+.pied { max-width: 64rem; margin: 0 auto; padding: 1rem 1rem 2rem; }
+.pied a { display: inline-flex; align-items: center; min-height: 48px; }
+
+/* Téléphone */
+@media (max-width: 40rem) {
+  html { font-size: 106.25%; } /* 17 px */
+  h1 { font-size: 1.5rem; }
+  .compte { margin-left: 0; width: 100%; justify-content: space-between; }
+  .compte a:not(.bouton) { overflow-wrap: anywhere; }
+  .nav { display: none; }
+  .menu-mobile { display: block; max-width: 64rem; margin: 0 auto; padding: 0 1rem 0.75rem; }
+  .menu-mobile summary {
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 48px;
+    border: 2px solid var(--prim); border-radius: 10px; color: var(--prim); font-weight: 600; cursor: pointer; list-style: none;
+  }
+  .menu-mobile summary::-webkit-details-marker { display: none; }
+  .menu-mobile summary::before { content: "☰"; }
+  .menu-mobile[open] summary::before { content: "✕"; }
+  .menu-mobile ul { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 0.25rem; }
+  .menu-mobile a { display: flex; align-items: center; min-height: 48px; padding: 0 1rem; border-radius: 8px; background: var(--fond); color: var(--texte); text-decoration: none; }
+  .menu-mobile a[aria-current="page"] { background: var(--prim-clair); color: var(--prim); font-weight: 700; }
+  main button, main input[type="submit"] { width: 100%; }
+}
+
+/* Impression : contenu seul, noir sur blanc */
+@media print {
+  .entete, .pied, .evitement, main form button { display: none; }
+  body { background: #fff; color: #000; }
+  main { max-width: none; padding: 0; }
+  table { display: table; border-color: #000; }
+  a { color: #000; }
+}
