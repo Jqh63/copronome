@@ -7,25 +7,50 @@
   <link rel="stylesheet" href="{% static 'copronome.css' %}">
 </head>
 <body>
-  <header>
-    <a class="marque" href="{% url 'accueil' %}">{{ nom_instance }}</a>
+  <a class="evitement" href="#contenu">Aller au contenu</a>
+  <header class="entete">
+    <div class="dedans">
+      <a class="marque" href="{% url 'accueil' %}">{{ nom_instance }}</a>
+      {% if user.is_authenticated %}
+      <div class="compte">
+        <a href="{% url 'account_email' %}" title="Mon compte">{{ user.email }}</a>
+        <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit" class="second">Se déconnecter</button></form>
+      </div>
+      {% else %}
+      <div class="compte"><a class="bouton" href="{% url 'account_login' %}">Se connecter</a></div>
+      {% endif %}
+    </div>
     {% if user.is_authenticated %}
-    <nav aria-label="Menu principal">
+    {# Le même menu rendu deux fois : barre sur grand écran, menu repliable sur téléphone. Un seul est affiché à la fois (copronome.css). #}
+    <nav class="nav" aria-label="Menu principal">
       <ul>
+        <li><a href="{% url 'accueil' %}"{% if request.path == "/" %} aria-current="page"{% endif %}>Accueil</a></li>
         {% for entree in menu %}
         <li><a href="{{ entree.url }}"{% if request.path == entree.url %} aria-current="page"{% endif %}>{{ entree.libelle }}</a></li>
         {% endfor %}
       </ul>
     </nav>
-    <div class="compte">
-      <a href="{% url 'account_email' %}">{{ user.email }}</a>
-      <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit">Se déconnecter</button></form>
-    </div>
-    {% else %}
-    <div class="compte"><a href="{% url 'account_login' %}">Se connecter</a></div>
+    <details class="menu-mobile">
+      <summary>Menu</summary>
+      <nav aria-label="Menu principal">
+        <ul>
+          <li><a href="{% url 'accueil' %}"{% if request.path == "/" %} aria-current="page"{% endif %}>Accueil</a></li>
+          {% for entree in menu %}
+          <li><a href="{{ entree.url }}"{% if request.path == entree.url %} aria-current="page"{% endif %}>{{ entree.libelle }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </details>
     {% endif %}
   </header>
-  <main>{% block contenu %}{% endblock %}</main>
-  <footer><a href="{% url 'mots' %}">Les mots de la copropriété</a></footer>
+  <main id="contenu">
+    {% if messages %}
+    <div class="messages">
+      {% for message in messages %}<p class="message{% if message.tags %} {{ message.tags }}{% endif %}" role="status">{{ message }}</p>{% endfor %}
+    </div>
+    {% endif %}
+    {% block contenu %}{% endblock %}
+  </main>
+  <footer class="pied"><a href="{% url 'mots' %}">Les mots de la copropriété (lexique)</a></footer>
 </body>
 </html>
