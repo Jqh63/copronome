@@ -1,9 +1,11 @@
 from django.contrib import messages
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
 from acces.droits import ECRIRE, LIRE, batiments_visibles, exige, verifier
 from incidents.forms import EvenementForm, IncidentForm
 from incidents.models import Evenement, Incident, journaliser
+from incidents.notifications import prevenir_nouveau
 
 
 def visibles(utilisateur):
@@ -49,6 +51,7 @@ def creer(request):
         incident.signale_par = request.user
         incident.save()
         journaliser(incident, Evenement.Type.CREATION, request.user)
+        transaction.on_commit(lambda: prevenir_nouveau(incident))
         messages.success(request, f"Merci, votre signalement « {incident.titre} » est enregistré.")
         return redirect("incidents:detail", pk=incident.pk)
     return render(request, "incidents/creer.html", {"form": form})

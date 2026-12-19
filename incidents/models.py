@@ -130,3 +130,14 @@ def journaliser(incident, type, auteur, texte="", nouveau_statut=""):
     if champs:
         incident.save(update_fields=[*champs, "maj_le"])
     return evenement
+
+
+class RecapHebdo(models.Model):
+    """Une ligne par semaine ISO où le récap est parti : la boucle des rappels
+    tourne chaque jour et peut redémarrer, le récap ne part qu'une fois."""
+
+    semaine = models.CharField(max_length=8, unique=True)  # « 2026-W51 »
+    envoye_le = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.semaine
