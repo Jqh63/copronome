@@ -1,0 +1,9 @@
+<div class="champ{% if champ.errors %} en-erreur{% endif %}">
+  {% if champ.field.widget.input_type == "radio" %}
+  <fieldset><legend>{{ champ.label }}</legend>{{ champ }}</fieldset>
+  {% else %}
+  {{ champ.label_tag }} {{ champ }}
+  {% endif %}
+  {% if champ.help_text %}<span class="helptext" id="{{ champ.auto_id }}_helptext">{{ champ.help_text }}</span>{% endif %}
+  {{ champ.errors }}
+</div>

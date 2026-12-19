@@ -4,33 +4,74 @@ from incidents.models import Evenement, Incident, Statut
 
 
 class IncidentForm(forms.ModelForm):
+    """Signalement en deux temps (panel du 2026-12-19) : quoi, où, urgent ? en
+    tête ; bâtiment, lot, entreprise et détails sous « Plus de précisions ».
+    La description est facultative : vide, elle reprend le titre."""
+
+    PRIORITES = [
+        (
+            Incident.Priorite.URGENTE,
+            "Urgent : danger, ou dégât qui s'aggrave (fuite en cours, personne bloquée…)",
+        ),
+        (Incident.Priorite.HAUTE, "Gênant : à traiter vite (ascenseur en panne, porte qui ne ferme plus…)"),
+        (Incident.Priorite.NORMALE, "Normal : à traiter sans urgence"),
+        (Incident.Priorite.BASSE, "Peut attendre"),
+    ]
+
     class Meta:
         model = Incident
-        fields = ["titre", "description", "priorite", "batiment", "partie_commune", "lot", "prestataire"]
-        labels = {"priorite": "Priorité", "batiment": "Bâtiment"}
-        help_texts = {
-            "titre": "En quelques mots, par exemple : « Fuite sous l'évier du local vélos ».",
-            "description": "Où exactement, depuis quand, ce que vous avez constaté.",
-            "priorite": "« Urgente » : danger, ou dégât qui s'aggrave (fuite, personne bloquée…).",
-            "partie_commune": "Hall, cave, parking… si le problème est dans une partie commune.",
-            "lot": "Si le problème touche un appartement ou une cave en particulier.",
-            "prestataire": "L'entreprise concernée, si vous la connaissez (facultatif).",
+        fields = ["titre", "partie_commune", "priorite", "description", "batiment", "lot", "prestataire"]
+        labels = {
+            "titre": "Qu'est-ce qui se passe ?",
+            "partie_commune": "Où ?",
+            "priorite": "Est-ce urgent ?",
+            "description": "Détails",
+            "batiment": "Bâtiment",
+            "lot": "Appartement, cave ou parking concerné",
+            "prestataire": "Entreprise concernée",
         }
+        help_texts = {
+            "titre": "En quelques mots, par exemple : « Fuite dans l'escalier du bâtiment B ».",
+            "partie_commune": "Hall, escalier, cave, parking… Laissez « Je ne sais pas » si vous hésitez.",
+            "description": "Depuis quand, ce que vous avez vu (facultatif).",
+            "lot": "Seulement si le problème touche un logement ou une cave en particulier.",
+            "prestataire": "Si vous la connaissez.",
+        }
+        widgets = {"priorite": forms.RadioSelect, "description": forms.Textarea(attrs={"rows": 4})}
 
     def __init__(self, *args, batiments_visibles=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["priorite"].choices = self.PRIORITES
+        self.fields["description"].required = False
+        self.fields["partie_commune"].empty_label = "Je ne sais pas, ou ailleurs"
+        self.fields["batiment"].empty_label = "Toute la copropriété, ou je ne sais pas"
+        self.fields["lot"].empty_label = "Aucun en particulier"
         if batiments_visibles is not None:
             # Un membre limité à un bâtiment ne crée que dans son périmètre.
             self.fields["batiment"].queryset = self.fields["batiment"].queryset.filter(
                 pk__in=batiments_visibles
             )
             self.fields["batiment"].required = True
+            if len(batiments_visibles) == 1:
+                self.fields["batiment"].initial = next(iter(batiments_visibles))
             self.fields["lot"].queryset = self.fields["lot"].queryset.filter(
                 batiment_id__in=batiments_visibles
             )
             self.fields["partie_commune"].queryset = self.fields["partie_commune"].queryset.filter(
                 batiment_id__in=batiments_visibles
             )
+
+    @property
+    def batiment_en_tete(self):
+        """Bâtiment obligatoire (membre limité) : affiché en tête, jamais dans
+        un bloc replié où la validation du navigateur ne le montrerait pas."""
+        return self.fields["batiment"].required
+
+    def clean(self):
+        donnees = super().clean()
+        if not donnees.get("description") and donnees.get("titre"):
+            donnees["description"] = donnees["titre"]
+        return donnees
 
 
 class EvenementForm(forms.Form):
