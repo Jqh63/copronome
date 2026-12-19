@@ -35,6 +35,14 @@ services:
 networks:
   frontal:
     name: copronome-frontal
+    # IPv6 : le client IPv6 garde sa vraie adresse jusqu'à Caddy (exige
+    # ip6tables, cf. amorcer.sh). Sous-réseau ULA explicite : Docker 26 n'en
+    # attribue pas seul. Changer ce bloc impose de recréer le réseau (frontal
+    # et instances arrêtés), `deployer-frontal` ne fait que `up -d`.
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: fdf0:b2ad:8602:1::/64
 
 volumes:
   data:
