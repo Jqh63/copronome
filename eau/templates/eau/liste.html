@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% load aide %}
 {% block titre %}Eau — {{ nom_instance }}{% endblock %}
 {% block contenu %}
 <h1>Compteurs d'eau</h1>
 <p class="explication">Copronome note les chiffres relevés sur chaque compteur et en déduit les m³ consommés par lot. Le partage de la facture en euros se fait ensuite dans le logiciel de comptabilité, au prorata de ces m³.</p>
+<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "index" %} {% bulle "tournee" %} {% bulle "cle" %}</div>
 {% if peut_ecrire %}
 <h2>Relever les compteurs</h2>
 <p class="explication">Une « tournée » sert à saisir d'un coup les chiffres de tous les compteurs d'un bâtiment.</p>

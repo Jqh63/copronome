@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titre %}{{ nom_instance }}{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'copronome.css' %}">
+  {% block tete %}{% endblock %}
 </head>
 <body>
   <a class="evitement" href="#contenu">Aller au contenu</a>
@@ -14,7 +15,7 @@
       {% if user.is_authenticated %}
       <div class="compte">
         <a href="{% url 'account_email' %}" title="Mon compte">{{ user.email }}</a>
-        <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit" class="second">Se déconnecter</button></form>
+        {% block deconnexion %}<form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit" class="second">Se déconnecter</button></form>{% endblock %}
       </div>
       {% else %}
       <div class="compte"><a class="bouton" href="{% url 'account_login' %}">Se connecter</a></div>
@@ -53,5 +54,6 @@
     {% block contenu %}{% endblock %}
   </main>
   <footer class="pied"><a href="{% url 'mots' %}">Les mots de la copropriété (lexique)</a></footer>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

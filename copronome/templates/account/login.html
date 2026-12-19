@@ -1,4 +1,4 @@
-{# Copie du gabarit allauth 65.23 : lien d'inscription retiré (inscription fermée, comptes sur invitation). #}
+{# Copie du gabarit allauth 65.23 : lien d'inscription retiré (inscription fermée, comptes sur invitation) ; champs avec leur libellé visible (allauth n'affiche qu'un texte d'exemple, qui disparaît à la saisie). #}
 {% extends "account/base_entrance.html" %}
 {% load i18n %}
 {% load allauth account %}
@@ -14,7 +14,7 @@
         {% element form form=form method="post" action=login_url tags="entrance,login" %}
             {% slot body %}
                 {% csrf_token %}
-                {% element fields form=form unlabeled=True %}
+                {% element fields form=form %}
                 {% endelement %}
                 {{ redirect_field }}
             {% endslot %}

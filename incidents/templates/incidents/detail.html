@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load aide %}
 {% block titre %}{{ incident.titre }} — {{ nom_instance }}{% endblock %}
 {% block retour %}<a class="retour" href="{% url 'incidents:liste' %}">← Retour aux problèmes</a>{% endblock %}
 {% block contenu %}
@@ -8,6 +9,7 @@
 <p>{{ incident.description|linebreaksbr }}</p>
 <h2>Suivi</h2>
 <p class="explication">Tout ce qui a été fait pour ce problème, du plus ancien au plus récent. Rien ne s'efface : on ajoute.</p>
+<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "transmis" %} {% bulle "syndic" %}</div>
 {# Qui signale n'est jamais affiché (ADR, § 3) : pas d'auteur sur la création. #}
 <ol class="suivi">
 {% for e in evenements %}

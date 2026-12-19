@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% load aide %}
 {% block titre %}Tournée {{ batiment.nom }} — {{ nom_instance }}{% endblock %}
 {% block retour %}<a class="retour" href="{% url 'eau:liste' %}">← Retour aux compteurs d'eau</a>{% endblock %}
 {% block contenu %}
 <h1>Tournée de relevés — {{ batiment.nom }}</h1>
 <p class="explication">Une date et une source pour tous les compteurs ; un index laissé vide n'enregistre rien.</p>
+<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "index" %}</div>
 <form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Enregistrer les relevés</button></form>
 {% endblock %}
