@@ -3,6 +3,23 @@
 {% if user.is_authenticated %}
 <h1>Bonjour</h1>
 <p class="intro">{{ nom_instance }} — que voulez-vous faire ?</p>
+{% if voit_problemes %}
+<section class="bloc problemes-accueil" aria-labelledby="titre-problemes">
+  <h2 id="titre-problemes">Problèmes en cours ({{ nb_problemes }})</h2>
+  {% if problemes %}
+  <ul class="liste-courte">
+    {% for incident in problemes %}
+    <li><a href="{% url 'incidents:detail' incident.pk %}">{{ incident.titre }}</a>
+      <span class="meta">{{ incident.batiment|default:"Toute la copropriété" }}{% if incident.partie_commune %} · {{ incident.partie_commune.nom }}{% endif %}{% if incident.lot %} · lot {{ incident.lot.numero }}{% endif %}</span>
+      <span class="badges">{% include "incidents/badges.html" %}</span></li>
+    {% endfor %}
+  </ul>
+  {% if nb_problemes > problemes|length %}<p><a class="bouton second" href="{% url 'incidents:liste' %}">Voir les {{ nb_problemes }} problèmes en cours</a></p>{% endif %}
+  {% else %}
+  <p class="meta">Aucun problème en cours. Une fuite, une panne ? Touchez « Signaler un problème ».</p>
+  {% endif %}
+</section>
+{% endif %}
 {% if tuiles %}
 <ul class="tuiles">
   {% for tuile in tuiles %}
@@ -13,26 +30,8 @@
 <p class="vide">Votre compte n'a encore accès à aucune rubrique. Les accès sont donnés par le conseil syndical : s'il vous en manque un, demandez-le à son président.</p>
 {% endif %}
 
-{% if voit_problemes or voit_a_venir %}
+{% if voit_a_venir %}
 <div class="a-suivre">
-  {% if voit_problemes %}
-  <section class="bloc" aria-labelledby="titre-problemes">
-    <h2 id="titre-problemes">Problèmes en cours ({{ nb_problemes }})</h2>
-    {% if problemes %}
-    <ul class="liste-courte">
-      {% for incident in problemes %}
-      <li><a href="{% url 'incidents:detail' incident.pk %}">{{ incident.titre }}</a>
-        <span class="meta">{{ incident.batiment|default:"Toute la copropriété" }}{% if incident.partie_commune %} · {{ incident.partie_commune.nom }}{% endif %}{% if incident.lot %} · lot {{ incident.lot.numero }}{% endif %}</span>
-        <span class="badges">{% include "incidents/badges.html" %}</span></li>
-      {% endfor %}
-    </ul>
-    {% if nb_problemes > problemes|length %}<p><a class="bouton second" href="{% url 'incidents:liste' %}">Voir les {{ nb_problemes }} problèmes en cours</a></p>{% endif %}
-    {% else %}
-    <p class="meta">Aucun problème en cours. Une fuite, une panne ? Touchez « Signaler un problème ».</p>
-    {% endif %}
-  </section>
-  {% endif %}
-  {% if voit_a_venir %}
   <section class="bloc" aria-labelledby="titre-a-venir">
     <h2 id="titre-a-venir">À venir</h2>
     <p class="meta">Échéances et rendez-vous des trois prochains mois.</p>
@@ -48,7 +47,6 @@
     <p class="meta">Rien de prévu dans les trois prochains mois.</p>
     {% endif %}
   </section>
-  {% endif %}
 </div>
 {% endif %}
 

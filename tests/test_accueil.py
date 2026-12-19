@@ -117,3 +117,15 @@ def test_a_venir_melange_echeances_et_rendez_vous_par_date(client, demo):
     assert page.index("Contrôle en retard") < page.index("Réunion du conseil")
     assert "! En retard" in page and "Dans 10 jours" in page
     assert "Contrôle lointain" not in page
+
+
+def test_problemes_en_cours_au_dessus_des_tuiles_a_venir_en_dessous(client, demo):
+    """Panel du 2026-12-19 : rien ne donnait de raison de revenir ; l'urgent se
+    voit en premier, avant les tuiles de navigation."""
+    auteur = _compte("president@example.org", Role.PRESIDENT)
+    Incident.objects.create(
+        titre="Fuite au plafond", description="x", priorite=Incident.Priorite.URGENTE, signale_par=auteur
+    )
+    client.force_login(auteur)
+    page = client.get(reverse("accueil")).content.decode()
+    assert page.index("Fuite au plafond") < page.index('class="tuiles"') < page.index("titre-a-venir")
