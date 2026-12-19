@@ -45,9 +45,10 @@ def _accepter_invitation(page):
 
 def _creer_incident(page, titre):
     page.goto("/incidents/nouveau/")
-    page.get_by_label("Titre").fill(titre)
-    page.get_by_label("Description").fill("Essai navigateur")
-    page.get_by_role("button", name="Enregistrer").click()
+    page.get_by_label("Qu'est-ce qui se passe ?").fill(titre)
+    page.get_by_text("Plus de précisions").click()
+    page.get_by_label("Détails").fill("Essai navigateur")
+    page.get_by_role("button", name="Envoyer le signalement").click()
     page.wait_for_load_state()
     assert Incident.objects.filter(titre=titre).exists()
     page.goto("/incidents/")
