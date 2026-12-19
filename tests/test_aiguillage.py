@@ -537,3 +537,11 @@ def test_etat_compte_les_sauvegardes_par_instance(lancer, tmp_path):
     res, _ = lancer("etat")
     assert res.returncode == 0, res.stderr
     assert "sauvegardes iabcdefgh : 3 (derniere 20261219T020000Z)" in res.stdout
+
+
+def test_aide_sans_bruit_sur_stderr(lancer):
+    # Une ligne d'en-tête sans « # » est exécutée en root à chaque appel
+    # (« version: command not found » vu sur le VPS le 2026-12-19).
+    res, _ = lancer("aide")
+    assert res.returncode == 0, res.stderr
+    assert res.stderr == ""
