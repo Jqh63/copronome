@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load aide %}
 {% block contenu %}
 <h1>{{ nom_instance }}</h1>
 {% if copropriete and user.is_authenticated %}
@@ -9,4 +10,5 @@
 </dl>
 {% endif %}
 <p class="explication">Choisissez une rubrique dans le menu. En bas de chaque page, le lexique explique les mots de la copropriété.</p>
+<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "syndic" %} {% bulle "cs" %} {% bulle "ag" %}</div>
 {% endblock %}

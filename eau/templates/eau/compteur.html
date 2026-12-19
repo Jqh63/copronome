@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load aide %}
 {% block titre %}{{ compteur }} — {{ nom_instance }}{% endblock %}
 {% block retour %}<a class="retour" href="{% url 'eau:liste' %}">← Retour aux compteurs d'eau</a>{% endblock %}
 {% block contenu %}
@@ -10,6 +11,7 @@
 </dl>
 <h2>Relevés</h2>
 <p class="explication">Chaque ligne est un chiffre lu sur le compteur. Une erreur ne s'efface pas : on la corrige par un nouveau relevé, qui garde la trace de l'ancien.</p>
+<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "index" %}</div>
 <table>
   <thead><tr><th>Date</th><th>Index (m³)</th><th>Source</th><th>Depuis le précédent</th><th>Note</th>{% if peut_ecrire %}<th></th>{% endif %}</tr></thead>
   <tbody>

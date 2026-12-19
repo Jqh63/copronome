@@ -106,6 +106,7 @@ TEMPLATES = [
                 "copronome.navigation.menu",
                 "copro.identite.contexte",
             ],
+            "libraries": {"aide": "copronome.aide"},
         },
     },
 ]

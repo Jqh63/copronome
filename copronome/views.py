@@ -3,6 +3,7 @@ from django.http import JsonResponse
 from django.shortcuts import render
 
 from acces.droits import public
+from copronome.lexique import MOTS
 
 
 @public
@@ -13,7 +14,7 @@ def accueil(request):
 @public
 def mots(request):
     """Les mots de la copropriété, en français courant (revue du 2026-11-27)."""
-    return render(request, "mots.html")
+    return render(request, "mots.html", {"mots": MOTS})
 
 
 @public

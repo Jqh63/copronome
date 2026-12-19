@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% load aide %}
 {% block titre %}Problèmes signalés — {{ nom_instance }}{% endblock %}
 {% block contenu %}
 <div class="titre-ligne"><h1>Problèmes signalés</h1><a class="bouton" href="{% url 'incidents:creer' %}">+ Signaler un problème</a></div>
 <p class="explication">Une fuite, une panne, une porte qui ferme mal… Chaque problème a sa fiche, où le conseil syndical note ce qui est fait jusqu'à sa résolution. Touchez un problème pour voir son suivi.</p>
+<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "partie-commune" %} {% bulle "transmis" %} {% bulle "syndic" %}</div>
 {% if incidents %}
 <ul class="cartes">
   {% for incident in incidents %}

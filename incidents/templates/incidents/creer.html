@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% load aide %}
 {% block titre %}Signaler un problème — {{ nom_instance }}{% endblock %}
 {% block retour %}<a class="retour" href="{% url 'incidents:liste' %}">← Retour aux problèmes</a>{% endblock %}
 {% block contenu %}
 <h1>Signaler un problème</h1>
 <p class="explication">Décrivez ce que vous avez constaté. Le conseil syndical verra votre signalement et le suivra ; votre nom n'apparaît pas sur la fiche.</p>
+<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "partie-commune" %} {% bulle "lot" %} {% bulle "prestataire" %}</div>
 <form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Enregistrer</button></form>
 {% endblock %}

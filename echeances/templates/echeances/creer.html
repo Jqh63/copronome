@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% load aide %}
 {% block titre %}Nouvelle échéance — {{ nom_instance }}{% endblock %}
 {% block retour %}<a class="retour" href="{% url 'echeances:liste' %}">← Retour aux échéances</a>{% endblock %}
 {% block contenu %}
 <h1>Nouvelle échéance</h1>
 <p class="explication">Le plus simple : partir d'un contrôle type ci-dessous, qui remplit la périodicité et la référence. Il ne reste qu'à saisir la date.</p>
+<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "controle" %} {% bulle "partie-commune" %}</div>
 <details{% if not modele %} open{% endif %}>
   <summary>Partir d'un contrôle type</summary>
   <p>Périodicités lues sur un texte officiel, cité dans le champ « référence ». La date reste à saisir.</p>
