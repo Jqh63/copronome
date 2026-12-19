@@ -12,7 +12,7 @@ from acces.droits import peut
 
 ENTREES = (
     ("Lots", "lots"),
-    ("Incidents", "incidents:liste"),
+    ("Problèmes", "incidents:liste"),
     ("Documents", "documents:liste"),
     ("Échéances", "echeances:liste"),
     ("Agenda", "agenda:liste"),

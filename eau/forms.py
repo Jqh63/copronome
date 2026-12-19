@@ -14,6 +14,7 @@ class CompteurForm(forms.ModelForm):
     class Meta:
         model = Compteur
         fields = ["numero", "lot", "partie_commune", "emplacement"]
+        labels = {"numero": "Numéro"}
 
     def __init__(self, *args, batiments_visibles=None, **kwargs):
         super().__init__(*args, **kwargs)

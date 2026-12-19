@@ -1,6 +1,7 @@
 import csv
 from types import SimpleNamespace
 
+from django.contrib import messages
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -96,6 +97,7 @@ def ajouter_releve(request, pk):
         releve = form.save(commit=False)
         releve.compteur, releve.corrige, releve.auteur = compteur, corrige, request.user
         releve.save()
+        messages.success(request, "Correction enregistrée." if corrige else "Relevé enregistré.")
         return redirect("eau:compteur", pk=pk)
     return _page_compteur(request, compteur, form, status=400)
 
@@ -108,6 +110,7 @@ def deposer(request, pk):
     if request.method == "POST" and compteur.actif:
         compteur.actif = False
         compteur.save(update_fields=["actif"])
+        messages.success(request, "Compteur déclaré déposé : il ne figure plus dans les tournées.")
     return redirect("eau:compteur", pk=pk)
 
 
@@ -120,6 +123,7 @@ def creer_compteur(request):
         compteur = form.save(commit=False)
         verifier(request.user, ECRIRE, "eau", compteur)
         compteur.save()
+        messages.success(request, f"Compteur {compteur.numero} créé.")
         return redirect("eau:compteur", pk=compteur.pk)
     return render(request, "eau/creer_compteur.html", {"form": form}, status=400 if form.errors else 200)
 
@@ -147,6 +151,8 @@ def tournee(request, batiment):
                         source=form.cleaned_data["source"],
                         auteur=request.user,
                     )
+            n, s = len(saisies), "s" if len(saisies) > 1 else ""
+            messages.success(request, f"{n} relevé{s} enregistré{s} pour {batiment.nom}.")
             return redirect("eau:liste")
         form.add_error(None, "Aucun index saisi.")
     return render(

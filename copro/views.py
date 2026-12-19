@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -35,6 +36,6 @@ def identite(request):
         copropriete = form.save()
         if changes:
             journaliser(Action.COPROPRIETE_MODIFIEE, request.user, copropriete, champs=changes)
-        return redirect(reverse("identite") + "?enregistre=1")
-    contexte = {"form": form, "enregistre": request.GET.get("enregistre") == "1"}
-    return render(request, "copro/identite.html", contexte, status=400 if form.errors else 200)
+        messages.success(request, "Identité enregistrée." if changes else "Rien n'a changé.")
+        return redirect(reverse("identite"))
+    return render(request, "copro/identite.html", {"form": form}, status=400 if form.errors else 200)

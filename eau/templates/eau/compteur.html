@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titre %}{{ compteur }} — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'eau:liste' %}">← Retour aux compteurs d'eau</a>{% endblock %}
 {% block contenu %}
 <h1>{{ compteur }}</h1>
 <dl>
@@ -8,6 +9,7 @@
   <dt>État</dt><dd>{% if compteur.actif %}en service{% else %}déposé{% endif %}</dd>
 </dl>
 <h2>Relevés</h2>
+<p class="explication">Chaque ligne est un chiffre lu sur le compteur. Une erreur ne s'efface pas : on la corrige par un nouveau relevé, qui garde la trace de l'ancien.</p>
 <table>
   <thead><tr><th>Date</th><th>Index (m³)</th><th>Source</th><th>Depuis le précédent</th><th>Note</th>{% if peut_ecrire %}<th></th>{% endif %}</tr></thead>
   <tbody>
@@ -18,7 +20,7 @@
       <td>{{ ligne.releve.get_source_display }}</td>
       <td>{% if ligne.m3 is not None %}{{ ligne.m3 }} m³ en {{ ligne.jours }} jours{% if ligne.baisse %} <strong>index en baisse</strong>{% endif %}{% endif %}</td>
       <td>{{ ligne.releve.note }}{% if ligne.releve.corrige %} (corrige le relevé du {{ ligne.releve.corrige.releve_le|date:"d/m/Y" }} : {{ ligne.releve.corrige.index }}){% endif %}</td>
-      {% if peut_ecrire %}<td><a href="?corrige={{ ligne.releve.pk }}">Corriger</a></td>{% endif %}
+      {% if peut_ecrire %}<td><a class="bouton second" href="?corrige={{ ligne.releve.pk }}">Corriger</a></td>{% endif %}
     </tr>
   {% empty %}
     <tr><td colspan="6">Aucun relevé.</td></tr>

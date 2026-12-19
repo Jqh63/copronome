@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titre %}{{ echeance.titre }} — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'echeances:liste' %}">← Retour aux échéances</a>{% endblock %}
 {% block contenu %}
 <h1>{{ echeance.titre }}</h1>
 <dl>
@@ -13,6 +14,7 @@
 </dl>
 {% if echeance.active %}
 <h2>Marquer comme réalisée</h2>
+<p class="explication">Une fois le contrôle fait ou le contrat renouvelé, indiquez-le ici : la prochaine date se calcule toute seule{% if not echeance.periodicite_mois %} (échéance ponctuelle : elle sera close){% endif %}.</p>
 <form method="post" action="{% url 'echeances:realiser' echeance.pk %}">{% csrf_token %}{{ form.as_p }}<button type="submit">Enregistrer</button></form>
 {% endif %}
 <h2>Réalisations</h2>

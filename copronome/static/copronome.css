@@ -128,6 +128,40 @@ tbody tr:hover { background: #f6f3ee; }
 .message.error, .message.warning { background: var(--erreur-fond); color: var(--erreur); border-color: var(--erreur-bord); }
 .message.error::before, .message.warning::before { content: "!  "; }
 
+/* Parcours : lien de retour, phrase d'explication, titre + action principale */
+.retour { display: inline-flex; align-items: center; min-height: 48px; margin-bottom: 0.5rem; font-weight: 600; }
+.explication { color: var(--doux); max-width: 44rem; }
+.titre-ligne { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.titre-ligne h1 { margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.vide { padding: 1rem 1.25rem; background: var(--carte); border: 1px dashed var(--bord); border-radius: var(--rayon); }
+.meta { color: var(--doux); }
+/* Liens dans un tableau : zone de 44 px de haut au moins, sans changer leur aspect */
+td a:not(.bouton), th a, .compte a:not(.bouton) { display: inline-flex; align-items: center; min-height: 44px; }
+td .bouton { margin: 0 0.5rem 0.5rem 0; }
+
+/* Listes en cartes (problèmes) : toute la carte est cliquable */
+.cartes { display: grid; gap: 0.75rem; padding: 0; list-style: none; }
+.carte {
+  position: relative; display: block; padding: 1rem 2.5rem 1rem 1.25rem;
+  background: var(--carte); border: 1px solid var(--bord); border-left: 6px solid var(--bord); border-radius: var(--rayon);
+  color: var(--texte); text-decoration: none;
+}
+.carte:hover { border-color: var(--prim); color: var(--texte); }
+.carte::after { content: "›"; position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); font-size: 2rem; color: var(--doux); }
+.carte.urgent { border-left-color: var(--erreur-bord); }
+.carte.haute { border-left-color: #c2410c; }
+.carte b { display: block; font-size: 1.1rem; font-weight: 700; color: var(--prim); }
+.carte .meta { display: block; }
+.badges { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.badge { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+.b-urgent { background: var(--erreur-fond); color: var(--erreur); }
+.b-haute { background: #ffedd5; color: #7c2d12; }
+.b-nouveau { background: #fde68a; color: var(--texte); }
+.b-transmis { background: var(--info-fond); color: var(--info); }
+.b-resolu { background: var(--succes-fond); color: var(--succes); }
+.suivi li { margin-bottom: 0.75rem; }
+
 /* Pages de compte d'allauth (connexion, second facteur) : leur gabarit n'a ni en-tête ni <main>.
    Marges minimales ici ; leur refonte vient avec l'étape « parcours ». */
 body:not(:has(.entete)) { max-width: 36rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
@@ -154,7 +188,7 @@ body:not(:has(.entete)) { max-width: 36rem; margin: 0 auto; padding: 1.5rem 1rem
   .menu-mobile ul { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 0.25rem; }
   .menu-mobile a { display: flex; align-items: center; min-height: 48px; padding: 0 1rem; border-radius: 8px; background: var(--fond); color: var(--texte); text-decoration: none; }
   .menu-mobile a[aria-current="page"] { background: var(--prim-clair); color: var(--prim); font-weight: 700; }
-  main button, main input[type="submit"] { width: 100%; }
+  main button, main input[type="submit"], .titre-ligne .bouton { width: 100%; }
 }
 
 /* Impression : contenu seul, noir sur blanc */

@@ -32,11 +32,18 @@ def renseigner_fichier(document, fichier, type_mime):
 
 
 class DocumentForm(forms.ModelForm):
-    fichier = forms.FileField()
+    fichier = forms.FileField(label="Fichier")
 
     class Meta:
         model = Document
         fields = ["titre", "categorie", "visibilite", "batiment", "date_document", "valide_jusquau"]
+        labels = {
+            "categorie": "Catégorie",
+            "visibilite": "Visible par",
+            "batiment": "Bâtiment",
+            "date_document": "Date du document",
+            "valide_jusquau": "Valable jusqu'au",
+        }
         widgets = {
             "date_document": forms.DateInput(attrs={"type": "date"}),
             "valide_jusquau": forms.DateInput(attrs={"type": "date"}),
@@ -71,13 +78,15 @@ class RemplacementForm(forms.Form):
     """Nouvelle version d'un document : titre, catégorie, visibilité et
     bâtiment sont repris de l'ancienne (le périmètre ne change pas en route)."""
 
-    fichier = forms.FileField()
+    fichier = forms.FileField(label="Nouveau fichier")
     date_document = forms.DateField(
+        label="Date du document",
         required=False,
         widget=forms.DateInput(attrs={"type": "date"}),
         help_text="Date portée par le document",
     )
     valide_jusquau = forms.DateField(
+        label="Valable jusqu'au",
         required=False,
         widget=forms.DateInput(attrs={"type": "date"}),
         help_text="Fin de validité ou d'effet, si elle change",
@@ -96,8 +105,11 @@ class RaisonRetrait(models.TextChoices):
 
 
 class RetraitForm(forms.Form):
-    raison = forms.ChoiceField(choices=RaisonRetrait.choices, widget=forms.RadioSelect)
+    raison = forms.ChoiceField(
+        label="Pourquoi retirer ce document ?", choices=RaisonRetrait.choices, widget=forms.RadioSelect
+    )
     motif = forms.CharField(
+        label="Motif",
         max_length=500,
         widget=forms.Textarea(attrs={"rows": 3}),
         help_text="Obligatoire, gardé dans le journal (ex. : déposé par erreur, données personnelles).",

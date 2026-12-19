@@ -11,6 +11,11 @@ class EvenementForm(forms.ModelForm):
             "debut": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
             "fin": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
         }
+        labels = {"batiment": "Bâtiment", "incident": "Problème lié"}
+        help_texts = {
+            "incident": "Si ce rendez-vous sert à traiter un problème signalé (facultatif).",
+            "annule": "Cochez pour garder la trace d'un rendez-vous qui n'a pas lieu.",
+        }
 
     def __init__(self, *args, batiments_visibles=None, **kwargs):
         super().__init__(*args, **kwargs)

@@ -1,16 +1,19 @@
 {% extends "base.html" %}
 {% block titre %}{{ incident.titre }} — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'incidents:liste' %}">← Retour aux problèmes</a>{% endblock %}
 {% block contenu %}
 <h1>{{ incident.titre }}</h1>
-<p>{{ incident.get_statut_display }} · priorité {{ incident.get_priorite_display|lower }} · {{ incident.batiment|default:"toute la copropriété" }}{% if incident.transmis_syndic_le %} · transmis au syndic le {{ incident.transmis_syndic_le|date:"d/m/Y" }}{% endif %}</p>
+<p class="badges">{% include "incidents/badges.html" %}</p>
+<p class="meta">{{ incident.batiment|default:"Toute la copropriété" }}{% if incident.partie_commune %} · {{ incident.partie_commune.nom }}{% endif %}{% if incident.lot %} · lot {{ incident.lot.numero }}{% endif %} · priorité {{ incident.get_priorite_display|lower }}{% if incident.transmis_syndic_le %} · transmis au syndic le {{ incident.transmis_syndic_le|date:"d/m/Y" }}{% endif %}</p>
 <p>{{ incident.description|linebreaksbr }}</p>
-<h2>Journal</h2>
+<h2>Suivi</h2>
+<p class="explication">Tout ce qui a été fait pour ce problème, du plus ancien au plus récent. Rien ne s'efface : on ajoute.</p>
 {# Qui signale n'est jamais affiché (ADR, § 3) : pas d'auteur sur la création. #}
-<ol>
+<ol class="suivi">
 {% for e in evenements %}
   <li><strong>{{ e.cree_le|date:"d/m/Y H:i" }}</strong> — {{ e.get_type_display }}{% if e.nouveau_statut %} → {{ e.get_nouveau_statut_display }}{% endif %}{% if e.auteur and e.type != "creation" %} ({{ e.auteur.email }}){% endif %}{% if e.texte %}<br>{{ e.texte|linebreaksbr }}{% endif %}</li>
 {% endfor %}
 </ol>
-<h2>Ajouter au journal</h2>
+<h2>Ajouter au suivi</h2>
 <form method="post" action="{% url 'incidents:ajouter_evenement' incident.pk %}">{% csrf_token %}{{ form.as_p }}<button type="submit">Ajouter</button></form>
 {% endblock %}

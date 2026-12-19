@@ -44,6 +44,7 @@
     {% endif %}
   </header>
   <main id="contenu">
+    {% block retour %}{% if request.path != "/" %}<a class="retour" href="{% url 'accueil' %}">← Retour à l'accueil</a>{% endif %}{% endblock %}
     {% if messages %}
     <div class="messages">
       {% for message in messages %}<p class="message{% if message.tags %} {{ message.tags }}{% endif %}" role="status">{{ message }}</p>{% endfor %}

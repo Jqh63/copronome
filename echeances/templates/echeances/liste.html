@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block titre %}Échéances — {{ nom_instance }}{% endblock %}
 {% block contenu %}
-<h1>Échéances{% if closes %} closes{% endif %}</h1>
-<p><a href="{% url 'echeances:creer' %}">Nouvelle échéance</a> ·
-{% if closes %}<a href="{% url 'echeances:liste' %}">Échéances en cours</a>{% else %}<a href="{% url 'echeances:liste' %}?closes=1">Échéances closes</a>{% endif %}</p>
+<div class="titre-ligne"><h1>Échéances{% if closes %} closes{% endif %}</h1><a class="bouton" href="{% url 'echeances:creer' %}">+ Nouvelle échéance</a></div>
+<p class="explication">Les dates à ne pas manquer : contrôles obligatoires, fins de contrat, assurance, assemblée générale. Un mail de rappel part quelques jours avant chaque date.</p>
+<p>{% if closes %}<a class="bouton second" href="{% url 'echeances:liste' %}">Voir les échéances en cours</a>{% else %}<a class="bouton second" href="{% url 'echeances:liste' %}?closes=1">Voir les échéances closes</a>{% endif %}</p>
 <table>
   <thead><tr><th>Échéance</th><th>Type</th><th>Lieu</th><th>Date</th><th>Périodicité</th></tr></thead>
   <tbody>

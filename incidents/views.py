@@ -1,3 +1,4 @@
+from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 
 from acces.droits import ECRIRE, LIRE, batiments_visibles, exige, verifier
@@ -48,6 +49,7 @@ def creer(request):
         incident.signale_par = request.user
         incident.save()
         journaliser(incident, Evenement.Type.CREATION, request.user)
+        messages.success(request, f"Merci, votre signalement « {incident.titre} » est enregistré.")
         return redirect("incidents:detail", pk=incident.pk)
     return render(request, "incidents/creer.html", {"form": form})
 
@@ -61,6 +63,7 @@ def ajouter_evenement(request, pk):
     form = EvenementForm(request.POST)
     if form.is_valid():
         journaliser(incident, auteur=request.user, **form.cleaned_data)
+        messages.success(request, "C'est ajouté au suivi du problème.")
         return redirect("incidents:detail", pk=pk)
     return render(
         request,
