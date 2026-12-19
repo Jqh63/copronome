@@ -1,10 +1,8 @@
 {% extends "base.html" %}
-{% load aide %}
 {% block titre %}Journal d'audit — {{ nom_instance }}{% endblock %}
 {% block contenu %}
 <h1>Journal d'audit</h1>
 <p class="explication">Qui a fait quoi, et quand. Le journal ne se modifie pas et ne s'efface pas.</p>
-<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "journal" %}</div>
 <form method="get">{{ form.as_p }}<button type="submit">Filtrer</button></form>
 <p><a class="bouton second" href="{% url 'audit:exporter' %}{% if parametres %}?{{ parametres }}{% endif %}">Exporter en CSV</a> (l'export est lui-même noté au journal)</p>
 <table>

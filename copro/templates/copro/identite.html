@@ -1,9 +1,7 @@
 {% extends "base.html" %}
-{% load aide %}
 {% block titre %}Copropriété — {{ nom_instance }}{% endblock %}
 {% block contenu %}
 <h1>Identité de la copropriété</h1>
 <p class="explication">Le nom et la commune s'affichent dans les pages et dans les mails envoyés aux membres ; chaque changement est inscrit au journal.</p>
-<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "syndic" %} {% bulle "cs" %} {% bulle "journal" %}</div>
 <form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Enregistrer</button></form>
 {% endblock %}

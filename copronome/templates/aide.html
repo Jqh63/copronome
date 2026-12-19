@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titre %}Aide — {{ nom_instance }}{% endblock %}
+{% block contenu %}
+<h1>Aide</h1>
+<p class="explication">Les démarches courantes, pas à pas, puis les mots de la copropriété en quelques mots.</p>
+<nav class="sommaire" aria-label="Sur cette page">
+  <ul>
+    <li><a href="#se-connecter">Se connecter</a></li>
+    <li><a href="#signaler">Signaler un problème</a></li>
+    <li><a href="#documents">Trouver un document</a></li>
+    <li><a href="#acces">Obtenir un accès</a></li>
+    <li><a href="#mots">Les mots de la copropriété</a></li>
+  </ul>
+</nav>
+
+<h2 id="se-connecter">Se connecter</h2>
+<ol>
+  <li>Touchez « Se connecter » en haut de la page.</li>
+  <li>Saisissez l'adresse mail et le mot de passe choisis à la création de votre compte.</li>
+  <li>Si un code est demandé ensuite, c'est le <a href="#second-facteur">second facteur</a> : ouvrez votre application d'authentification et recopiez le code à 6 chiffres affiché pour Copronome, ou utilisez votre <a href="#cle-acces">clé d'accès</a>.</li>
+</ol>
+<p>Mot de passe oublié : sur la page de connexion, touchez <a href="{% url 'account_reset_password' %}">« Mot de passe oublié ? »</a>, vous recevrez un lien par mail. Téléphone perdu : utilisez un de vos codes de secours, puis prévenez le président du conseil syndical.</p>
+
+<h2 id="signaler">Signaler un problème</h2>
+<ol>
+  <li>À l'accueil, touchez « Signaler un problème » (ou, dans le menu, « Problèmes » puis « + Signaler un problème »).</li>
+  <li>Décrivez ce que vous avez constaté et où : bâtiment, escalier, étage.</li>
+  <li>Touchez « Enregistrer ». Le conseil syndical voit votre signalement et note son suivi sur la fiche du problème.</li>
+</ol>
+
+<h2 id="documents">Trouver un document</h2>
+<p>Dans le menu, touchez « Documents ». Choisissez une catégorie (procès-verbaux, contrats…) puis « Filtrer », et touchez un titre pour le télécharger. Chacun ne voit que les documents qui lui sont destinés (<a href="#visibilite">« Visible par »</a>).</p>
+
+<h2 id="acces">Obtenir un accès</h2>
+<p>Les comptes sont créés sur invitation : demandez-en une au président du conseil syndical. Vous recevrez un mail avec un lien valable 7 jours, utilisable une seule fois, pour choisir votre mot de passe.</p>
+
+<h2 id="mots">Les mots de la copropriété</h2>
+<p>Les termes que vous croiserez dans Copronome et dans les documents de la copropriété, en quelques mots.</p>
+<dl>
+  {% for mot in mots %}
+  <dt id="{{ mot.ancre }}">{{ mot.terme }}</dt>
+  <dd>{{ mot.definition }}</dd>
+  {% endfor %}
+</dl>
+{% endblock %}

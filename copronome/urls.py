@@ -1,6 +1,7 @@
 from allauth.account.decorators import secure_admin_login
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 from copro import views as copro_views
 from copronome import views
@@ -11,7 +12,9 @@ admin.site.login = secure_admin_login(admin.site.login)
 urlpatterns = [
     path("", views.accueil, name="accueil"),
     path("sante/", views.sante, name="sante"),
-    path("mots/", views.mots, name="mots"),
+    path("aide/", views.aide, name="aide"),
+    # Ancienne adresse du lexique (liens déjà envoyés) : l'ancre suit la redirection.
+    path("mots/", RedirectView.as_view(pattern_name="aide"), name="mots"),
     path("lots/", copro_views.liste_lots, name="lots"),
     path("copropriete/", copro_views.identite, name="identite"),
     path("incidents/", include("incidents.urls")),

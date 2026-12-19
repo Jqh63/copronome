@@ -1,33 +1,13 @@
 """Aide pédagogique dans les gabarits (`{% load aide %}`).
 
-`bulle` : un terme du lexique dépliable sur place, en `<details>` natif
-(aucun script : CSP stricte), relié à sa définition dans `mots.html`. Une
-ancre inconnue lève une erreur : une bulle vide ne part jamais en ligne.
 `explication_compte` : la phrase d'explication des pages de compte d'allauth,
 dont on ne recopie pas les gabarits.
 """
 
 from django import template
-from django.urls import reverse
 from django.utils.html import format_html
 
-from copronome.lexique import PAR_ANCRE
-
 register = template.Library()
-
-
-@register.simple_tag
-def bulle(ancre):
-    mot = PAR_ANCRE[ancre]
-    return format_html(
-        '<details class="bulle"><summary><span aria-hidden="true">?</span> {}</summary>'
-        '<div class="bulle-texte"><p>{}</p>'
-        '<a href="{}#{}">Tous les mots de la copropriété</a></div></details>',
-        mot.etiquette,
-        mot.definition,
-        reverse("mots"),
-        mot.ancre,
-    )
 
 
 EXPLICATIONS_COMPTE = {

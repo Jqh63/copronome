@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% load aide %}
 {% block contenu %}
 {% if user.is_authenticated %}
 <h1>Bonjour</h1>
@@ -61,11 +60,9 @@
   <dt>N° d'immatriculation</dt><dd>{{ copropriete.immatriculation|default:"non renseigné" }}</dd>
 </dl>
 {% endif %}
-<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "syndic" %} {% bulle "cs" %} {% bulle "ag" %}</div>
-<p class="explication">En bas de chaque page, le lexique explique les mots de la copropriété.</p>
+<p class="explication">Un mot ou une démarche vous échappe ? Le menu <a href="{% url 'aide' %}">Aide</a> l'explique.</p>
 {% else %}
 <h1>{{ nom_instance }}</h1>
 <p class="explication">L'espace en ligne de la copropriété. Connectez-vous pour signaler un problème, consulter les documents ou voir les prochaines échéances.</p>
-<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "syndic" %} {% bulle "cs" %} {% bulle "ag" %}</div>
 {% endif %}
 {% endblock %}
