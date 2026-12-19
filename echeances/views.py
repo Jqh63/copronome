@@ -1,3 +1,4 @@
+from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -61,6 +62,7 @@ def creer(request):
         echeance = form.save(commit=False)
         verifier(request.user, ECRIRE, "echeances", echeance)
         echeance.save()
+        messages.success(request, f"Échéance « {echeance.titre} » créée.")
         return redirect("echeances:detail", pk=echeance.pk)
     return render(
         request,
@@ -79,6 +81,11 @@ def realiser_echeance(request, pk):
     form = RealisationForm(request.POST)
     if form.is_valid() and echeance.active:
         realiser(echeance, auteur=request.user, **form.cleaned_data)
+        if echeance.active:
+            suite = f"Prochaine échéance : {echeance.prochaine_le:%d/%m/%Y}."
+        else:
+            suite = "L'échéance est close."
+        messages.success(request, f"Réalisation enregistrée. {suite}")
         return redirect("echeances:detail", pk=pk)
     if not echeance.active:
         form.add_error(None, "Échéance déjà close.")

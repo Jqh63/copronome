@@ -2,6 +2,7 @@ import datetime
 
 from allauth.mfa.utils import is_mfa_enabled
 from django.conf import settings
+from django.contrib import messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -64,6 +65,7 @@ def _formulaire(request, evenement):
         if evenement.pk is None:
             evenement.cree_par = request.user
         evenement.save()
+        messages.success(request, f"Rendez-vous « {evenement.titre} » enregistré.")
         return redirect("agenda:liste")
     return render(
         request,
@@ -83,6 +85,7 @@ def lien_ical(request):
         supprimes, _ = JetonAgenda.objects.filter(utilisateur=request.user).delete()
         if supprimes:
             journaliser(Action.LIEN_ICAL_REVOQUE, acteur=request.user)
+            messages.success(request, "Lien supprimé : il ne fonctionne plus.")
         return redirect("agenda:liste")
     # Le jeton n'entre jamais dans le journal : seul le fait est consigné.
     jeton = JetonAgenda.generer(request.user)

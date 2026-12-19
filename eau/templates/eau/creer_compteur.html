@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block titre %}Nouveau compteur — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'eau:liste' %}">← Retour aux compteurs d'eau</a>{% endblock %}
 {% block contenu %}
 <h1>Nouveau compteur d'eau</h1>
-<p>Un compteur dessert soit un lot, soit une partie commune. Un compteur remplacé se déclare comme un nouveau compteur sur le même lot.</p>
+<p class="explication">Un compteur dessert soit un lot, soit une partie commune. Un compteur remplacé se déclare comme un nouveau compteur sur le même lot.</p>
 <form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Enregistrer</button></form>
 {% endblock %}

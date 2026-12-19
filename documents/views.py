@@ -1,3 +1,4 @@
+from django.contrib import messages
 from django.db import transaction
 from django.http import FileResponse, HttpResponseGone
 from django.shortcuts import get_object_or_404, redirect, render
@@ -65,6 +66,7 @@ def deposer(request):
                 categorie=document.categorie,
                 visibilite=document.visibilite,
             )
+        messages.success(request, f"Document « {document.titre} » déposé.")
         return redirect("documents:liste")
     return render(request, "documents/deposer.html", {"form": form}, status=400 if form.errors else 200)
 
@@ -116,6 +118,7 @@ def remplacer(request, pk):
                 ancienne_empreinte=ancien.empreinte,
                 empreinte=nouveau.empreinte,
             )
+        messages.success(request, f"Nouvelle version de « {nouveau.titre} » déposée.")
         return redirect("documents:liste")
     return render(
         request,
@@ -163,6 +166,7 @@ def retirer(request, pk):
                 )
                 # Effacement après validation : un retrait annulé garde son fichier.
                 transaction.on_commit(lambda nom=fichier: stockage.delete(nom))
+        messages.success(request, f"Document « {document.titre} » retiré.")
         return redirect("documents:liste")
     return _page_retrait(request, form, document, status=400 if form.errors else 200)
 

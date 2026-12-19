@@ -2,9 +2,12 @@
 {% block titre %}Eau — {{ nom_instance }}{% endblock %}
 {% block contenu %}
 <h1>Compteurs d'eau</h1>
-<p>Copronome note les chiffres relevés sur chaque compteur et en déduit les m³ consommés par lot. Le partage de la facture en euros se fait ensuite dans le logiciel de comptabilité, au prorata de ces m³.</p>
+<p class="explication">Copronome note les chiffres relevés sur chaque compteur et en déduit les m³ consommés par lot. Le partage de la facture en euros se fait ensuite dans le logiciel de comptabilité, au prorata de ces m³.</p>
 {% if peut_ecrire %}
-<p><a href="{% url 'eau:creer_compteur' %}">Nouveau compteur</a>{% for batiment in batiments_tournee %} · <a href="{% url 'eau:tournee' batiment.pk %}">Tournée {{ batiment.nom }}</a>{% endfor %}</p>
+<h2>Relever les compteurs</h2>
+<p class="explication">Une « tournée » sert à saisir d'un coup les chiffres de tous les compteurs d'un bâtiment.</p>
+<p class="actions">{% for batiment in batiments_tournee %}<a class="bouton" href="{% url 'eau:tournee' batiment.pk %}">Tournée {{ batiment.nom }}</a> {% endfor %}<a class="bouton second" href="{% url 'eau:creer_compteur' %}">+ Nouveau compteur</a></p>
+<h2>Les compteurs</h2>
 {% endif %}
 <table>
   <thead><tr><th>Compteur</th><th>Lieu</th><th>Emplacement</th><th>Dernier relevé</th><th>Anomalies</th></tr></thead>

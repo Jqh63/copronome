@@ -19,6 +19,12 @@ class EcheanceForm(forms.ModelForm):
             "notes",
         ]
         widgets = {"prochaine_le": forms.DateInput(attrs={"type": "date"})}
+        labels = {
+            "periodicite_mois": "Revient tous les … mois",
+            "rappel_jours": "Rappel, en jours avant",
+            "reference": "Référence",
+            "batiment": "Bâtiment",
+        }
 
     def __init__(self, *args, batiments_visibles=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -39,7 +45,12 @@ class RealisationForm(forms.Form):
         validators=BORNES_DATE,
         widget=forms.DateInput(attrs={"type": "date"}),
     )
-    note = forms.CharField(widget=forms.Textarea, required=False)
+    note = forms.CharField(
+        label="Note",
+        widget=forms.Textarea,
+        required=False,
+        help_text="Facultatif : entreprise, n° de rapport…",
+    )
 
     def clean_realisee_le(self):
         date = self.cleaned_data["realisee_le"]
