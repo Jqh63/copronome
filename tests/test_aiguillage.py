@@ -110,10 +110,12 @@ def test_etat_lit_sans_ecrire(lancer, tmp_path):
     absent = str(tmp_path / "pas-de-drapeau")
     res, appels = lancer("etat", env_plus={"COPRONOME_DRAPEAU_REDEMARRAGE": absent})
     assert res.returncode == 0, res.stderr
-    assert [a.split()[0] for a in appels] == ["uptime", "free", "df", "docker", "docker"]
-    assert appels[-2].startswith("docker ps -a")
+    assert [a.split()[0] for a in appels] == ["uptime", "free", "df"] + ["docker"] * 4
+    assert appels[3].startswith("docker ps -a")
     # Marge mémoire sous la borne de 512 Mo : instantané, sans flux.
-    assert appels[-1].startswith("docker stats --no-stream")
+    assert appels[4].startswith("docker stats --no-stream")
+    assert appels[5].startswith("docker version")
+    assert appels[6].startswith("docker network inspect copronome-frontal")
     assert "redemarrage requis : non" in res.stdout
 
 
@@ -525,3 +527,13 @@ def test_redemarrer_refuse_juste_apres_un_demarrage(lancer, tmp_path):
     assert res.returncode == 2
     assert "démarré il y a 120 s" in res.stderr
     assert appels == []
+
+
+def test_etat_compte_les_sauvegardes_par_instance(lancer, tmp_path):
+    """Rétention à 3 (2026-12-15) : seul le code la disait, aucune route."""
+    racine = tmp_path / "donnees" / "sauvegardes" / "iabcdefgh"
+    for nom in ("20261217T020000Z", "20261218T020000Z", "20261219T020000Z", "20261219T030000Z.partiel"):
+        (racine / nom).mkdir(parents=True)
+    res, _ = lancer("etat")
+    assert res.returncode == 0, res.stderr
+    assert "sauvegardes iabcdefgh : 3 (derniere 20261219T020000Z)" in res.stdout
