@@ -7,6 +7,7 @@
 #   rappels  `envoyer_rappels` au démarrage puis toutes les
 #            COPRONOME_RAPPELS_INTERVALLE secondes (la commande est idempotente
 #            dans la journée), puis `purger_anciens --appliquer` (copro.purge) ;
+#            puis `envoyer_recap` (le lundi, une fois par semaine) ;
 #            une ligne horodatée par passe = signe de vie
 #   sante    sonde de la healthcheck (GET /sante/ en local)
 #   autre    passé tel quel à manage.py (ex. `inviter`, `charger_demo`)
@@ -37,6 +38,7 @@ rappels)
         # suspendre la purge de conservation (et inversement).
         echec=""
         python manage.py envoyer_rappels --url "${COPRONOME_URL_PUBLIQUE:-}" || echec="$echec rappels"
+        python manage.py envoyer_recap || echec="$echec recap"
         python manage.py purger_anciens --appliquer || echec="$echec purge"
         if [ -z "$echec" ]; then
             echo "$(date -Iseconds) rappels : passe terminée"
