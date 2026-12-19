@@ -7,5 +7,6 @@ urlpatterns = [
     path("", views.liste, name="liste"),
     path("nouveau/", views.creer, name="creer"),
     path("<int:pk>/", views.detail, name="detail"),
+    path("<int:pk>/photo/", views.photo, name="photo"),
     path("<int:pk>/journal/", views.ajouter_evenement, name="ajouter_evenement"),
 ]

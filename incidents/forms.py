@@ -1,6 +1,8 @@
 from django import forms
 
-from incidents.models import Evenement, Incident, Statut
+from documents.forms import valider_fichier
+from documents.metadonnees import sans_metadonnees
+from incidents.models import TYPES_PHOTO, Evenement, Incident, Statut
 
 
 class IncidentForm(forms.ModelForm):
@@ -17,6 +19,15 @@ class IncidentForm(forms.ModelForm):
         (Incident.Priorite.NORMALE, "Normal : à traiter sans urgence"),
         (Incident.Priorite.BASSE, "Peut attendre"),
     ]
+
+    photo = forms.FileField(
+        label="Photo",
+        required=False,
+        help_text=(
+            "Facultatif. Une photo aide à comprendre ; sa date et son lieu de prise de vue sont retirés."
+        ),
+        widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png"}),
+    )
 
     class Meta:
         model = Incident
@@ -66,6 +77,26 @@ class IncidentForm(forms.ModelForm):
         """Bâtiment obligatoire (membre limité) : affiché en tête, jamais dans
         un bloc replié où la validation du navigateur ne le montrerait pas."""
         return self.fields["batiment"].required
+
+    def clean_photo(self):
+        photo = self.cleaned_data.get("photo")
+        if not photo:
+            return None
+        self.photo_type = valider_fichier(photo)
+        if self.photo_type not in TYPES_PHOTO:
+            raise forms.ValidationError("Seules les photos JPEG ou PNG sont acceptées.")
+        return sans_metadonnees(photo, self.photo_type)
+
+    def save(self, commit=True):
+        incident = super().save(commit=False)
+        photo = self.cleaned_data.get("photo")
+        if photo:
+            incident.photo_type = self.photo_type
+            incident.photo_taille = photo.size
+            incident.photo = photo  # renommée par upload_to (nom aléatoire)
+        if commit:
+            incident.save()
+        return incident
 
     def clean(self):
         donnees = super().clean()

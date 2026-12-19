@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.db import transaction
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 
 from acces.droits import ECRIRE, LIRE, batiments_visibles, exige, verifier
@@ -43,7 +44,9 @@ def detail(request, pk):
 @exige(ECRIRE, "incidents")
 def creer(request):
     form = IncidentForm(
-        request.POST or None, batiments_visibles=batiments_visibles(request.user, ECRIRE, "incidents")
+        request.POST or None,
+        request.FILES or None,
+        batiments_visibles=batiments_visibles(request.user, ECRIRE, "incidents"),
     )
     if request.method == "POST" and form.is_valid():
         incident = form.save(commit=False)
@@ -55,6 +58,24 @@ def creer(request):
         messages.success(request, f"Merci, votre signalement « {incident.titre} » est enregistré.")
         return redirect("incidents:detail", pk=incident.pk)
     return render(request, "incidents/creer.html", {"form": form})
+
+
+@exige(LIRE, "incidents")
+def photo(request, pk):
+    """Photo du problème, mêmes droits que sa fiche. Affichée dans la page
+    (contrairement aux documents, toujours en pièce jointe) : JPEG ou PNG vérifié
+    sur le contenu, servi sans détection de type et dans un bac à sable sans
+    script si on l'ouvre seule."""
+    incident = get_object_or_404(Incident, pk=pk)
+    verifier(request.user, LIRE, "incidents", incident)
+    if not incident.photo:
+        raise Http404
+    reponse = FileResponse(incident.photo.open("rb"), content_type=incident.photo_type)
+    reponse["Content-Disposition"] = "inline"
+    reponse["X-Content-Type-Options"] = "nosniff"
+    reponse["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    reponse["Cache-Control"] = "private, no-store"
+    return reponse
 
 
 @exige(ECRIRE, "incidents")

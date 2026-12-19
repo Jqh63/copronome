@@ -5,11 +5,21 @@ supprime, et le statut d'un incident ne change que par un événement.
 Le nom de la personne qui signale n'est jamais public (ADR, § 3).
 """
 
+import uuid
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
 from copro.models import Batiment, Lot, PartieCommune
+
+# Photo jointe au signalement (panel du 2026-12-19) : JPEG ou PNG seulement,
+# type détecté sur le contenu et métadonnées retirées comme pour les documents.
+TYPES_PHOTO = {"image/jpeg": ".jpg", "image/png": ".png"}
+
+
+def _chemin_photo(instance, nom):
+    return f"incidents/{uuid.uuid4().hex}{TYPES_PHOTO[instance.photo_type]}"
 
 
 class Statut(models.TextChoices):
@@ -42,6 +52,9 @@ class Incident(models.Model):
     signale_par = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+", editable=False
     )
+    photo = models.FileField(upload_to=_chemin_photo, blank=True, editable=False)
+    photo_type = models.CharField(max_length=20, blank=True, editable=False)
+    photo_taille = models.PositiveBigIntegerField(default=0, editable=False)
     cree_le = models.DateTimeField(auto_now_add=True)
     maj_le = models.DateTimeField(auto_now=True)
 
