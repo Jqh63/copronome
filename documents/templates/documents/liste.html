@@ -1,10 +1,8 @@
 {% extends "base.html" %}
-{% load aide %}
 {% block titre %}Documents — {{ nom_instance }}{% endblock %}
 {% block contenu %}
 <div class="titre-ligne"><h1>Documents</h1><a class="bouton" href="{% url 'documents:deposer' %}">+ Déposer un document</a></div>
 <p class="explication">Contrats, procès-verbaux, convocations, devis… Touchez un titre pour télécharger le document. Chacun ne voit que les documents qui lui sont destinés.</p>
-<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "visibilite" %} {% bulle "conservation" %}</div>
 <form method="get">
   <label for="categorie">Catégorie</label>
   <select name="categorie" id="categorie">

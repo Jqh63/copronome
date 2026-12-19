@@ -90,9 +90,11 @@ def accueil(request):
 
 
 @public
-def mots(request):
-    """Les mots de la copropriété, en français courant (revue du 2026-11-27)."""
-    return render(request, "mots.html", {"mots": MOTS})
+def aide(request):
+    """Page publique d'aide : démarches courantes, puis les mots de la copropriété
+    en français courant (revue du 2026-11-27). Remplace les rangées « Mots utiles »
+    des pages (retour de Yann du 2026-12-19)."""
+    return render(request, "aide.html", {"mots": MOTS})
 
 
 @public

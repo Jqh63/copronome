@@ -18,7 +18,7 @@
         {% block deconnexion %}<form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit" class="second">Se déconnecter</button></form>{% endblock %}
       </div>
       {% else %}
-      <div class="compte"><a class="bouton" href="{% url 'account_login' %}">Se connecter</a></div>
+      <div class="compte"><a href="{% url 'aide' %}"{% if request.path == "/aide/" %} aria-current="page"{% endif %}>Aide</a><a class="bouton" href="{% url 'account_login' %}">Se connecter</a></div>
       {% endif %}
     </div>
     {% if user.is_authenticated %}
@@ -29,6 +29,7 @@
         {% for entree in menu %}
         <li><a href="{{ entree.url }}"{% if request.path == entree.url %} aria-current="page"{% endif %}>{{ entree.libelle }}</a></li>
         {% endfor %}
+        <li><a href="{% url 'aide' %}"{% if request.path == "/aide/" %} aria-current="page"{% endif %}>Aide</a></li>
       </ul>
     </nav>
     <details class="menu-mobile">
@@ -39,6 +40,7 @@
           {% for entree in menu %}
           <li><a href="{{ entree.url }}"{% if request.path == entree.url %} aria-current="page"{% endif %}>{{ entree.libelle }}</a></li>
           {% endfor %}
+          <li><a href="{% url 'aide' %}"{% if request.path == "/aide/" %} aria-current="page"{% endif %}>Aide</a></li>
         </ul>
       </nav>
     </details>
@@ -53,7 +55,7 @@
     {% endif %}
     {% block contenu %}{% endblock %}
   </main>
-  <footer class="pied"><a href="{% url 'mots' %}">Les mots de la copropriété (lexique)</a></footer>
+  <footer class="pied"><a href="{% url 'aide' %}">Aide et mots de la copropriété</a></footer>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -1,5 +1,6 @@
-"""Aide pédagogique (refonte de l'interface, étape 2) : bulles « ? » reliées au
-lexique, pages de connexion et de second facteur dans l'habillage de l'app."""
+"""Aide pédagogique (refonte de l'interface) : page publique « Aide » (démarches
+et lexique, retour de Yann du 2026-12-19 : plus de rangées « Mots utiles » dans
+les pages), pages de connexion et de second facteur dans l'habillage de l'app."""
 
 import re
 
@@ -23,32 +24,45 @@ def president(client):
     return client
 
 
-def test_lexique_rend_chaque_mot_avec_son_ancre(client):
-    page = client.get(reverse("mots")).content.decode()
+def test_aide_rend_chaque_mot_avec_son_ancre(client):
+    page = client.get(reverse("aide")).content.decode()
     for mot in MOTS:
         assert f'<dt id="{mot.ancre}">{escape(mot.terme)}</dt>' in page
     assert len(PAR_ANCRE) == len(MOTS), "ancre en double"
 
 
+def test_aide_publique_avec_les_demarches(client):
+    page = client.get(reverse("aide")).content.decode()
+    for ancre in ("se-connecter", "signaler", "documents", "acces", "mots"):
+        assert f'id="{ancre}"' in page
+    # Chaque lien interne de la page mène à une ancre qui existe.
+    for cible in re.findall(r'href="#([\w-]+)"', page):
+        assert f'id="{cible}"' in page, cible
+
+
+def test_ancienne_adresse_du_lexique_redirige_vers_l_aide(client):
+    reponse = client.get("/mots/")
+    assert reponse.status_code == 302 and reponse["Location"] == reverse("aide")
+
+
 @pytest.mark.parametrize("nom", [nom for _, nom in ENTREES])
-def test_chaque_page_du_menu_a_des_bulles_reliees_au_lexique(president, nom):
+def test_chaque_page_du_menu_sans_mots_utiles_et_avec_l_aide_au_menu(president, nom):
     page = president.get(reverse(nom)).content.decode()
-    ancres = re.findall(r'<details class="bulle">.*?href="/mots/#([\w-]+)"', page, re.DOTALL)
-    assert ancres, nom
-    assert set(ancres) <= set(PAR_ANCRE)
+    assert "Mots utiles" not in page and 'class="bulle"' not in page
+    assert page.count(f'href="{reverse("aide")}"') >= 2  # barre et menu repliable
 
 
-def test_bulle_affiche_la_definition_sans_script(president):
-    page = president.get(reverse("lots")).content.decode()
-    assert escape(PAR_ANCRE["tantiemes"].definition) in page
-    assert "<summary>" in page and "<script" not in page
+def test_aide_au_menu_pour_l_anonyme(client):
+    page = client.get(reverse("accueil")).content.decode()
+    assert f'<div class="compte"><a href="{reverse("aide")}"' in page
+    assert "Mots utiles" not in page
 
 
 def test_connexion_dans_l_habillage_de_l_app(client):
     page = client.get(reverse("account_login")).content.decode()
     assert 'class="entete"' in page and 'class="explication"' in page
     assert '<label for="id_login"' in page and '<label for="id_password"' in page
-    assert 'href="/mots/#second-facteur"' in page
+    assert "Mots utiles" not in page
     assert "Menu:" not in page and "Messages:" not in page
 
 

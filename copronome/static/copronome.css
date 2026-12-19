@@ -172,20 +172,10 @@ td .bouton { margin: 0 0.5rem 0.5rem 0; }
 .sous-menu a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border: 2px solid var(--trait); border-radius: 999px; text-decoration: none; }
 .sous-menu a[aria-current="page"] { border-color: var(--prim); background: var(--prim-clair); font-weight: 700; }
 
-/* Bulles d'aide « ? » : <details> natif (aucun script), dépliées sur place */
-.mots-utiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; margin: 0 0 1.25rem; }
-.mots-utiles > span { display: inline-flex; align-items: center; min-height: 44px; color: var(--doux); }
-.bulle summary {
-  display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0 0.9rem;
-  border: 2px solid var(--prim); border-radius: 999px; background: var(--carte);
-  color: var(--prim); font-weight: 600; cursor: pointer; list-style: none;
-}
-.bulle summary::-webkit-details-marker { display: none; }
-.bulle summary span { display: inline-flex; align-items: center; justify-content: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--prim); color: #fff; font-size: 1rem; }
-.bulle[open] summary { background: var(--prim-clair); }
-.bulle-texte { margin-top: 0.5rem; padding: 0.75rem 1rem; max-width: 30rem; background: var(--carte); border: 2px solid var(--prim); border-radius: var(--rayon); }
-.bulle-texte p { margin: 0 0 0.25rem; }
-.bulle-texte a { display: inline-flex; align-items: center; min-height: 44px; }
+/* Page Aide : sommaire en liens tactiles, définitions du lexique aérées */
+.sommaire ul { list-style: none; padding: 0; margin: 0 0 1.5rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.sommaire a, main ol a, main p a { display: inline-flex; align-items: center; min-height: 44px; }
+h2[id], dt[id] { scroll-margin-top: 1rem; }
 
 /* Accueil : tuiles (rubriques autorisées) et listes « à suivre » */
 .intro { font-size: 1.15rem; margin-top: -0.25rem; }
@@ -242,7 +232,7 @@ td .bouton { margin: 0 0.5rem 0.5rem 0; }
 
 /* Impression : contenu seul, noir sur blanc */
 @media print {
-  .entete, .pied, .evitement, main form button, .retour, .mots-utiles { display: none; }
+  .entete, .pied, .evitement, main form button, .retour { display: none; }
   body { background: #fff; color: #000; }
   main { max-width: none; padding: 0; }
   table { display: table; border-color: #000; }

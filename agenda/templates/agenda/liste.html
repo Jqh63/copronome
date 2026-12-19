@@ -1,10 +1,8 @@
 {% extends "base.html" %}
-{% load aide %}
 {% block titre %}Agenda — {{ nom_instance }}{% endblock %}
 {% block contenu %}
 <div class="titre-ligne"><h1>Agenda</h1><a class="bouton" href="{% url 'agenda:creer' %}">+ Nouveau rendez-vous</a></div>
 <p class="explication">Les rendez-vous de la copropriété : réunions, visites d'entreprises, interventions. Touchez un titre pour le modifier.</p>
-<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "ag" %} {% bulle "cs" %}</div>
 <table>
   <thead><tr><th>Date</th><th>Événement</th><th>Lieu</th><th>Bâtiment</th></tr></thead>
   <tbody>

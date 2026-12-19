@@ -1,12 +1,10 @@
 {% extends "base.html" %}
-{% load aide %}
 {% block titre %}Lots — {{ nom_instance }}{% endblock %}
 {% block contenu %}
 <h1>Lots</h1>
 <p class="explication">Les appartements, caves et parkings de la copropriété, avec la part des charges de chacun.</p>
-<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "lot" %} {% bulle "tantiemes" %} {% bulle "cle" %}</div>
 <table>
-  <thead><tr><th>Lot</th><th>Bâtiment</th><th>Type</th><th>Étage</th><th><a href="{% url 'mots' %}#tantiemes">Part des charges</a></th></tr></thead>
+  <thead><tr><th>Lot</th><th>Bâtiment</th><th>Type</th><th>Étage</th><th><a href="{% url 'aide' %}#tantiemes">Part des charges</a></th></tr></thead>
   <tbody>
   {% for lot in lots %}
     <tr>
