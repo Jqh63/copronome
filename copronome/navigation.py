@@ -22,14 +22,53 @@ ENTREES = (
 )
 
 
+# Tuiles de l'accueil : titre en verbe d'action, une ligne d'exemples, un
+# symbole décoratif (masqué aux lecteurs d'écran). Mêmes vues que le menu, donc
+# mêmes droits : une tuile n'existe que si son entrée de menu est visible.
+TUILES = {
+    "incidents:creer": ("Signaler un problème", "Fuite, panne, porte qui ferme mal…", "!"),
+    "incidents:liste": ("Suivre les problèmes", "Ce qui est signalé et où on en est", "✚"),
+    "documents:liste": ("Consulter les documents", "Procès-verbaux d'AG, contrats, règlement", "≡"),
+    "echeances:liste": ("Voir les échéances", "Contrôles obligatoires, contrats à renouveler", "◷"),
+    "agenda:liste": ("Ouvrir l'agenda", "Réunions, visites, interventions", "▦"),
+    "eau:liste": ("Relevés d'eau", "Saisir ou consulter un compteur", "≈"),
+    "lots": ("Lots et copropriétaires", "Qui possède quoi, tantièmes", "⌂"),
+    "audit:journal": ("Journal des actions", "Qui a fait quoi, et quand", "☰"),
+    "identite": ("Fiche de la copropriété", "Nom, adresse, immatriculation", "ⓘ"),
+}
+
+
+def _autorise(utilisateur, url):
+    action, domaine = resolve(url).func.controle_acces
+    return peut(utilisateur, action, domaine)
+
+
 def entrees_visibles(utilisateur):
     menu = []
     for libelle, nom in ENTREES:
         url = reverse(nom)
-        action, domaine = resolve(url).func.controle_acces
-        if peut(utilisateur, action, domaine):
+        if _autorise(utilisateur, url):
             menu.append({"libelle": libelle, "url": url})
     return menu
+
+
+def tuiles_visibles(utilisateur):
+    """Tuiles de l'accueil, dans l'ordre de `TUILES` ; « Signaler un problème »
+    seulement pour qui peut écrire un problème (la vue de création le dit)."""
+    tuiles = []
+    for nom, (titre, aide, symbole) in TUILES.items():
+        url = reverse(nom)
+        if _autorise(utilisateur, url):
+            tuiles.append(
+                {
+                    "titre": titre,
+                    "aide": aide,
+                    "symbole": symbole,
+                    "url": url,
+                    "principale": nom == "incidents:creer",
+                }
+            )
+    return tuiles
 
 
 def menu(request):

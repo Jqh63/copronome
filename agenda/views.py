@@ -18,7 +18,7 @@ from copro.identite import nom_affiche
 from echeances.views import visibles as echeances_visibles
 
 
-def _visibles(utilisateur):
+def visibles(utilisateur):
     evenements = Evenement.objects.select_related("batiment", "incident")
     ids = batiments_visibles(utilisateur, LIRE, "agenda")
     if ids == set():
@@ -35,7 +35,7 @@ def liste(request):
         request,
         "agenda/liste.html",
         {
-            "evenements": _visibles(request.user).filter(debut__gte=depuis),
+            "evenements": visibles(request.user).filter(debut__gte=depuis),
             "a_un_lien": JetonAgenda.objects.filter(utilisateur=request.user).exists(),
         },
     )
@@ -113,7 +113,7 @@ def flux_ical(request, jeton):
     entrees = []
     if peut(utilisateur, LIRE, "agenda"):
         depuis = timezone.now() - datetime.timedelta(days=90)
-        for e in _visibles(utilisateur).filter(debut__gte=depuis):
+        for e in visibles(utilisateur).filter(debut__gte=depuis):
             entrees.append(
                 {
                     "uid": f"agenda-{e.pk}@{settings.INSTANCE_ID}.copronome",

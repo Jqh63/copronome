@@ -6,7 +6,7 @@ from incidents.forms import EvenementForm, IncidentForm
 from incidents.models import Evenement, Incident, journaliser
 
 
-def _visibles(utilisateur):
+def visibles(utilisateur):
     incidents = Incident.objects.select_related("batiment", "lot", "partie_commune")
     ids = batiments_visibles(utilisateur, LIRE, "incidents")
     if ids is not None:
@@ -16,7 +16,7 @@ def _visibles(utilisateur):
 
 @exige(LIRE, "incidents")
 def liste(request):
-    incidents = _visibles(request.user)
+    incidents = visibles(request.user)
     statut = request.GET.get("statut")
     if statut:
         incidents = incidents.filter(statut=statut)

@@ -1,14 +1,71 @@
 {% extends "base.html" %}
 {% load aide %}
 {% block contenu %}
-<h1>{{ nom_instance }}</h1>
-{% if copropriete and user.is_authenticated %}
+{% if user.is_authenticated %}
+<h1>Bonjour</h1>
+<p class="intro">{{ nom_instance }} — que voulez-vous faire ?</p>
+{% if tuiles %}
+<ul class="tuiles">
+  {% for tuile in tuiles %}
+  <li><a class="tuile{% if tuile.principale %} principale{% endif %}" href="{{ tuile.url }}"><span class="symbole" aria-hidden="true">{{ tuile.symbole }}</span><span><b>{{ tuile.titre }}</b><span class="meta">{{ tuile.aide }}</span></span></a></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="vide">Votre compte n'a encore accès à aucune rubrique. Les accès sont donnés par le conseil syndical : s'il vous en manque un, demandez-le à son président.</p>
+{% endif %}
+
+{% if voit_problemes or voit_a_venir %}
+<div class="a-suivre">
+  {% if voit_problemes %}
+  <section class="bloc" aria-labelledby="titre-problemes">
+    <h2 id="titre-problemes">Problèmes en cours ({{ nb_problemes }})</h2>
+    {% if problemes %}
+    <ul class="liste-courte">
+      {% for incident in problemes %}
+      <li><a href="{% url 'incidents:detail' incident.pk %}">{{ incident.titre }}</a>
+        <span class="meta">{{ incident.batiment|default:"Toute la copropriété" }}{% if incident.partie_commune %} · {{ incident.partie_commune.nom }}{% endif %}{% if incident.lot %} · lot {{ incident.lot.numero }}{% endif %}</span>
+        <span class="badges">{% include "incidents/badges.html" %}</span></li>
+      {% endfor %}
+    </ul>
+    {% if nb_problemes > problemes|length %}<p><a class="bouton second" href="{% url 'incidents:liste' %}">Voir les {{ nb_problemes }} problèmes en cours</a></p>{% endif %}
+    {% else %}
+    <p class="meta">Aucun problème en cours. Une fuite, une panne ? Touchez « Signaler un problème ».</p>
+    {% endif %}
+  </section>
+  {% endif %}
+  {% if voit_a_venir %}
+  <section class="bloc" aria-labelledby="titre-a-venir">
+    <h2 id="titre-a-venir">À venir</h2>
+    <p class="meta">Échéances et rendez-vous des trois prochains mois.</p>
+    {% if a_venir %}
+    <ul class="liste-courte">
+      {% for element in a_venir %}
+      <li><a href="{{ element.url }}">{{ element.titre }}</a>
+        <span class="meta">{{ element.genre }} · {{ element.date|date:"l j F Y" }}{% if element.heure %} à {{ element.heure|time:"H\hi" }}{% endif %} · {{ element.lieu }}</span>
+        <span class="badges">{% if element.annule %}<span class="badge b-resolu">✕ Annulé</span>{% elif element.en_retard %}<span class="badge b-urgent">! En retard</span>{% elif element.jours == 0 %}<span class="badge b-haute">◷ Aujourd'hui</span>{% elif element.jours <= 30 %}<span class="badge b-haute">◷ Dans {{ element.jours }} jour{{ element.jours|pluralize }}</span>{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="meta">Rien de prévu dans les trois prochains mois.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if copropriete %}
+<h2>La copropriété</h2>
 <dl class="identite">
   {% if copropriete.adresse %}<dt>Adresse</dt><dd>{{ copropriete.adresse|linebreaksbr }}</dd>{% endif %}
   <dt>Commune</dt><dd>{{ copropriete.commune }} ({{ copropriete.code_insee }})</dd>
   <dt>N° d'immatriculation</dt><dd>{{ copropriete.immatriculation|default:"non renseigné" }}</dd>
 </dl>
 {% endif %}
-<p class="explication">Choisissez une rubrique dans le menu. En bas de chaque page, le lexique explique les mots de la copropriété.</p>
 <div class="mots-utiles"><span>Mots utiles :</span> {% bulle "syndic" %} {% bulle "cs" %} {% bulle "ag" %}</div>
+<p class="explication">En bas de chaque page, le lexique explique les mots de la copropriété.</p>
+{% else %}
+<h1>{{ nom_instance }}</h1>
+<p class="explication">L'espace en ligne de la copropriété. Connectez-vous pour signaler un problème, consulter les documents ou voir les prochaines échéances.</p>
+<div class="mots-utiles"><span>Mots utiles :</span> {% bulle "syndic" %} {% bulle "cs" %} {% bulle "ag" %}</div>
+{% endif %}
 {% endblock %}

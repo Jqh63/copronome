@@ -187,6 +187,33 @@ td .bouton { margin: 0 0.5rem 0.5rem 0; }
 .bulle-texte p { margin: 0 0 0.25rem; }
 .bulle-texte a { display: inline-flex; align-items: center; min-height: 44px; }
 
+/* Accueil : tuiles (rubriques autorisées) et listes « à suivre » */
+.intro { font-size: 1.15rem; margin-top: -0.25rem; }
+.tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 0.75rem; padding: 0; margin: 0 0 1.5rem; list-style: none; }
+.tuile {
+  display: flex; align-items: center; gap: 1rem; min-height: 4.5rem; padding: 1rem 1.25rem; height: 100%; box-sizing: border-box;
+  background: var(--carte); border: 2px solid var(--bord); border-radius: var(--rayon); color: var(--texte); text-decoration: none;
+}
+.tuile:hover { border-color: var(--prim); color: var(--texte); background: var(--prim-clair); }
+.tuile b { display: block; font-size: 1.1rem; color: var(--prim); }
+.tuile .meta { display: block; }
+.tuile .symbole {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem;
+  border-radius: 50%; background: var(--prim-clair); color: var(--prim); font-size: 1.4rem; font-weight: 700;
+}
+.tuile.principale { background: var(--prim); border-color: var(--prim); }
+.tuile.principale b, .tuile.principale .meta { color: #fff; }
+.tuile.principale .symbole { background: #fff; color: var(--prim); }
+.tuile.principale:hover { background: var(--prim-fonce); border-color: var(--prim-fonce); }
+.a-suivre { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.bloc { padding: 0.5rem 1.25rem 1rem; background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); }
+.bloc h2 { margin: 0.75rem 0 0.25rem; }
+.liste-courte { list-style: none; padding: 0; margin: 0.5rem 0; }
+.liste-courte li { padding: 0.5rem 0; border-top: 1px solid var(--trait); }
+.liste-courte li:first-child { border-top: none; }
+.liste-courte a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.liste-courte .meta { display: block; }
+
 /* Pied de page */
 .pied { max-width: 64rem; margin: 0 auto; padding: 1rem 1rem 2rem; }
 .pied a { display: inline-flex; align-items: center; min-height: 48px; }
@@ -210,6 +237,7 @@ td .bouton { margin: 0 0.5rem 0.5rem 0; }
   .menu-mobile a { display: flex; align-items: center; min-height: 48px; padding: 0 1rem; border-radius: 8px; background: var(--fond); color: var(--texte); text-decoration: none; }
   .menu-mobile a[aria-current="page"] { background: var(--prim-clair); color: var(--prim); font-weight: 700; }
   main button, main input[type="submit"], .titre-ligne .bouton { width: 100%; }
+  .tuiles { grid-template-columns: 1fr; }
 }
 
 /* Impression : contenu seul, noir sur blanc */

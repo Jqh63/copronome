@@ -1,14 +1,92 @@
+import datetime
+
 from django.db import connection
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.urls import reverse
+from django.utils import timezone
 
-from acces.droits import public
+from acces.droits import LIRE, peut, public
+from agenda.views import visibles as rendez_vous_visibles
 from copronome.lexique import MOTS
+from copronome.navigation import tuiles_visibles
+from echeances.views import visibles as echeances_visibles
+from incidents.models import Incident, Statut
+from incidents.views import visibles as incidents_visibles
+
+# Listes « à suivre » de l'accueil : courtes, le détail est dans chaque rubrique.
+NB_PROBLEMES = 5
+NB_A_VENIR = 6
+HORIZON_A_VENIR = datetime.timedelta(days=90)
+ORDRE_PRIORITE = {Incident.Priorite.URGENTE: 0, Incident.Priorite.HAUTE: 1}
+
+
+def _problemes_en_cours(utilisateur):
+    """Problèmes ni résolus ni clos du périmètre, urgents d'abord."""
+    ouverts = incidents_visibles(utilisateur).filter(
+        statut__in=[Statut.NOUVEAU, Statut.TRANSMIS, Statut.EN_COURS]
+    )
+    ouverts = sorted(ouverts, key=lambda i: (ORDRE_PRIORITE.get(i.priorite, 2), -i.cree_le.timestamp()))
+    return ouverts[:NB_PROBLEMES], len(ouverts)
+
+
+def _a_venir(utilisateur):
+    """Échéances (retards compris) et rendez-vous des 90 prochains jours, par date.
+
+    Une échéance est une obligation, un rendez-vous un événement : deux
+    rubriques distinctes, réunies ici seulement (panel du 2026-12-18)."""
+    aujourdhui = timezone.localdate()
+    elements = []
+    if peut(utilisateur, LIRE, "echeances"):
+        for e in echeances_visibles(utilisateur).filter(
+            active=True, prochaine_le__lte=aujourdhui + HORIZON_A_VENIR
+        ):
+            elements.append(
+                {
+                    "genre": "Échéance",
+                    "titre": e.titre,
+                    "url": reverse("echeances:detail", args=[e.pk]),
+                    "date": e.prochaine_le,
+                    "en_retard": e.prochaine_le < aujourdhui,
+                    "jours": (e.prochaine_le - aujourdhui).days,
+                    "lieu": e.batiment or "Toute la copropriété",
+                }
+            )
+    if peut(utilisateur, LIRE, "agenda"):
+        maintenant = timezone.now()
+        for r in rendez_vous_visibles(utilisateur).filter(
+            debut__gte=maintenant, debut__lte=maintenant + HORIZON_A_VENIR
+        ):
+            jour = timezone.localtime(r.debut).date()
+            elements.append(
+                {
+                    "genre": "Rendez-vous",
+                    "titre": r.titre,
+                    "url": reverse("agenda:liste"),
+                    "date": jour,
+                    "heure": timezone.localtime(r.debut),
+                    "annule": r.annule,
+                    "en_retard": False,
+                    "jours": (jour - aujourdhui).days,
+                    "lieu": r.lieu or r.batiment or "Toute la copropriété",
+                }
+            )
+    elements.sort(key=lambda x: x["date"])
+    return elements[:NB_A_VENIR]
 
 
 @public
 def accueil(request):
-    return render(request, "accueil.html")
+    contexte = {}
+    if request.user.is_authenticated:
+        contexte["tuiles"] = tuiles_visibles(request.user)
+        contexte["voit_problemes"] = peut(request.user, LIRE, "incidents")
+        if contexte["voit_problemes"]:
+            contexte["problemes"], contexte["nb_problemes"] = _problemes_en_cours(request.user)
+        contexte["voit_a_venir"] = peut(request.user, LIRE, "echeances") or peut(request.user, LIRE, "agenda")
+        if contexte["voit_a_venir"]:
+            contexte["a_venir"] = _a_venir(request.user)
+    return render(request, "accueil.html", contexte)
 
 
 @public
