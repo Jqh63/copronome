@@ -9,6 +9,7 @@ détecté, jamais le nom fourni par le navigateur.
 import hashlib
 import uuid
 
+from django.apps import apps
 from django.conf import settings
 from django.db import models
 
@@ -129,5 +130,10 @@ def empreinte_sha256(fichier):
 
 
 def volume_occupe():
+    """Place prise par les documents et les photos des problèmes (même quota)."""
     # Un document retiré n'occupe plus de place : son fichier est effacé.
-    return Document.objects.filter(retire_le__isnull=True).aggregate(total=models.Sum("taille"))["total"] or 0
+    documents = Document.objects.filter(retire_le__isnull=True).aggregate(total=models.Sum("taille"))["total"]
+    photos = apps.get_model("incidents", "Incident").objects.aggregate(total=models.Sum("photo_taille"))[
+        "total"
+    ]
+    return (documents or 0) + (photos or 0)

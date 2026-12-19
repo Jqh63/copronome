@@ -6,6 +6,7 @@
 <p class="badges">{% include "incidents/badges.html" %}</p>
 <p class="meta">{{ incident.batiment|default:"Toute la copropriété" }}{% if incident.partie_commune %} · {{ incident.partie_commune.nom }}{% endif %}{% if incident.lot %} · lot {{ incident.lot.numero }}{% endif %} · priorité {{ incident.get_priorite_display|lower }}{% if incident.transmis_syndic_le %} · transmis au syndic le {{ incident.transmis_syndic_le|date:"d/m/Y" }}{% endif %}</p>
 <p>{{ incident.description|linebreaksbr }}</p>
+{% if incident.photo %}<p class="photo-probleme"><a href="{% url 'incidents:photo' incident.pk %}"><img src="{% url 'incidents:photo' incident.pk %}" alt="Photo jointe au signalement (touchez pour l'agrandir)"></a></p>{% endif %}
 <h2>Suivi</h2>
 <p class="explication">Tout ce qui a été fait pour ce problème, du plus ancien au plus récent. Rien ne s'efface : on ajoute.</p>
 {# Qui signale n'est jamais affiché (ADR, § 3) : pas d'auteur sur la création. #}

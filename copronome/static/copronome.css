@@ -250,3 +250,6 @@ h2[id], dt[id] { scroll-margin-top: 1rem; }
   table { display: table; border-color: #000; }
   a { color: #000; }
 }
+
+/* Photo jointe à un problème : pleine largeur, jamais plus haute que l'écran */
+.photo-probleme img { display: block; max-width: 100%; max-height: 70vh; height: auto; border: 1px solid var(--bord); border-radius: var(--rayon); }
