@@ -108,6 +108,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--prim); }
 .champ legend { font-weight: 600; margin-bottom: 0.35rem; padding: 0; }
 .champ fieldset label { display: flex; align-items: center; gap: 0.25rem; min-height: 44px; font-weight: 500; margin: 0; }
 .champ fieldset input[type="radio"] { flex-shrink: 0; }
+.champ fieldset label { padding-block: 0.3rem; } /* choix sur plusieurs lignes : pas collés */
 .avertissement { border-left: 6px solid var(--erreur-bord); background: var(--erreur-fond); color: var(--erreur); padding: 0.75rem 1rem; font-weight: 600; margin: 0 0 1rem; }
 details.plus { margin: 0 0 1.25rem; }
 details.plus > summary { display: flex; align-items: center; min-height: 48px; font-weight: 600; color: var(--prim); cursor: pointer; }
@@ -240,6 +241,10 @@ h2[id], dt[id] { scroll-margin-top: 1rem; }
   .menu-mobile a[aria-current="page"] { background: var(--prim-clair); color: var(--prim); font-weight: 700; }
   main button, main input[type="submit"], .titre-ligne .bouton { width: 100%; }
   .tuiles { grid-template-columns: 1fr; }
+  /* Au doigt, sur 320 px : boîtes et boutons empilés pas collés (Yann, 2026-12-20). */
+  .tuiles, .cartes, .actions { gap: 1.25rem; }
+  .compte { row-gap: 1rem; }
+  .menu-mobile { padding-top: 0.25rem; }
 }
 
 /* Impression : contenu seul, noir sur blanc */
