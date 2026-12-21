@@ -319,4 +319,11 @@ if grep -q "authentication failed" <<<"$journal_pg"; then
     echec "journal du cluster : la sonde de santé échoue à s'authentifier"
 fi
 
+# Laissé à essai-restauration-ci.sh : la sauvegarde de A et sa clé d'essai.
+if [ -n "${COPRONOME_ESSAI_EXPORT:-}" ]; then
+    mkdir -p "$COPRONOME_ESSAI_EXPORT/sauvegardes"
+    cp -r "$sauvegarde" "$COPRONOME_ESSAI_EXPORT/sauvegardes/"
+    cp "$racine/cle-$A.txt" "$COPRONOME_ESSAI_EXPORT/cle"
+fi
+
 echo "essai des conteneurs : OK"
