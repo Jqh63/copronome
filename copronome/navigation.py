@@ -6,6 +6,7 @@ entrée vers une vue sans contrôle déclaré lève une erreur plutôt que de
 s'afficher.
 """
 
+from django.conf import settings
 from django.urls import resolve, reverse
 
 from acces.droits import peut
@@ -40,6 +41,11 @@ TUILES = {
 }
 
 
+def _allumee(nom):
+    """Faux pour une entrée d'un module éteint sur l'instance (sa route n'existe pas)."""
+    return settings.MODULE_AG or not nom.startswith("ag:")
+
+
 def _autorise(utilisateur, url):
     action, domaine = resolve(url).func.controle_acces
     return peut(utilisateur, action, domaine)
@@ -48,6 +54,8 @@ def _autorise(utilisateur, url):
 def entrees_visibles(utilisateur):
     menu = []
     for libelle, nom in ENTREES:
+        if not _allumee(nom):
+            continue
         url = reverse(nom)
         if _autorise(utilisateur, url):
             menu.append({"libelle": libelle, "url": url})
@@ -59,6 +67,8 @@ def tuiles_visibles(utilisateur):
     seulement pour qui peut écrire un problème (la vue de création le dit)."""
     tuiles = []
     for nom, (titre, aide, symbole) in TUILES.items():
+        if not _allumee(nom):
+            continue
         url = reverse(nom)
         if _autorise(utilisateur, url):
             tuiles.append(

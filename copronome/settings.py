@@ -40,6 +40,10 @@ INSTANCE_ID = env("INSTANCE_ID", "local")
 # Hôtes et origines : explicites, sinon dérivés de l'URL publique (l'adresse
 # <slug>.copronome.fr que pose le plan de contrôle).
 URL_PUBLIQUE = env("URL_PUBLIQUE", "")
+
+# Module assemblées générales, éteint par défaut hors debug : ni menu, ni route,
+# ni admin, tant que l'instance ne l'allume pas (COPRONOME_MODULE_AG=1).
+MODULE_AG = env("MODULE_AG", "1" if DEBUG else "0") == "1"
 ALLOWED_HOSTS = env_liste("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env_liste("CSRF_TRUSTED_ORIGINS")
 if URL_PUBLIQUE:

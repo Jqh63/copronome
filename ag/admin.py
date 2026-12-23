@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin
 
 from ag.models import AssembleeGenerale, Resolution
@@ -5,6 +6,9 @@ from ag.models import AssembleeGenerale, Resolution
 
 class LectureSeule:
     """L'interface porte les règles d'ordre et de repli : rien ne s'écrit ici."""
+
+    def has_view_permission(self, request, obj=None):
+        return settings.MODULE_AG and super().has_view_permission(request, obj)
 
     def has_add_permission(self, request, obj=None):
         return False
