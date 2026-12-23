@@ -3,6 +3,7 @@ en pièce jointe, et matrice rôle × visibilité × périmètre."""
 
 import hashlib
 import io
+import warnings
 import zipfile
 
 import pytest
@@ -205,6 +206,58 @@ def test_macros_cherchees_quelle_que_soit_l_ecriture_du_xml(contenu):
 def test_xml_ordinaire_accepte(contenu):
     """Contrôle positif : déclaration, BOM UTF-8 et références courantes passent."""
     assert detecter_type(io.BytesIO(contenu)).startswith("application/vnd.")
+
+
+def _zip_en_double(nom):
+    """Archive OpenDocument où `nom` répète `content.xml`, à la casse près."""
+    tampon = io.BytesIO()
+    with warnings.catch_warnings(), zipfile.ZipFile(tampon, "w") as archive:
+        warnings.simplefilter("ignore")
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+        archive.writestr("content.xml", "<office/>")
+        archive.writestr(nom, "<office/>")
+    return tampon.getvalue()
+
+
+@pytest.mark.parametrize(
+    "contenu",
+    [
+        _zip_en_double("content.xml"),
+        _zip_en_double("CONTENT.xml"),
+        _zip(
+            {f"{i}.xml": "" for i in range(5_001)},
+            premiere=("mimetype", "application/vnd.oasis.opendocument.text"),
+        ),
+        _odf("&#233;" * 5_000),
+        _office("&#233;" * 5_000),
+        # Contenu illisible : document protégé par mot de passe.
+        _zip(
+            {"content.xml": "x", "META-INF/manifest.xml": "<manifest:encryption-data/>"},
+            premiere=("mimetype", "application/vnd.oasis.opendocument.text"),
+        ),
+        # Descripteur dont le nom change de casse.
+        _zip(
+            {
+                "[Content_Types].xml": "<Types/>",
+                "word/document.xml": "<w/>",
+                "word/_rels/Document.xml.rels": '<Relationship Type="x/vbaProject"/>',
+            }
+        ),
+    ],
+)
+def test_archive_anormale_refusee(contenu):
+    with pytest.raises(ValidationError):
+        detecter_type(io.BytesIO(contenu))
+
+
+def test_document_volumineux_accepte():
+    """Contrôle positif : beaucoup d'images, texte long aux accents en références."""
+    images = {f"Pictures/{i}.png": PNG for i in range(800)}
+    contenu = _zip(
+        {"content.xml": ("<p>" + "x" * 60 + "&#233;t&#233;</p>") * 20_000, **images},
+        premiere=("mimetype", "application/vnd.oasis.opendocument.text"),
+    )
+    assert detecter_type(io.BytesIO(contenu)) == "application/vnd.oasis.opendocument.text"
 
 
 def _deposer(client, contenu, nom="devis.pdf", **champs):

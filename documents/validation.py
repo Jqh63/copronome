@@ -33,20 +33,33 @@ _ODF = {
     "application/vnd.oasis.opendocument.spreadsheet",
 }
 
+# Un nom en double ferait relire la même entrée autant de fois ; sans doublon,
+# zipfile refuse les entrées qui se chevauchent, chaque octet est lu une fois.
+_ENTREES_MAX = 5_000
 _COMPRESSIONS = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
 # Macros : parties Office (VBA, feuilles de macros Excel 4.0, ActiveX), dossiers
 # OpenDocument (Basic, scripts), et marques dans les descripteurs principaux.
 _MACRO_PARTIES = ("vbaproject", "macrosheets/", "activex/")
 _MACRO_ODF = ("basic/", "scripts/")
-_MACRO_DESCRIPTEURS = ("[Content_Types].xml", "word/_rels/document.xml.rels", "xl/_rels/workbook.xml.rels")
+# Comparés en minuscules : Office ignore la casse des noms de parties.
+_MACRO_DESCRIPTEURS = ("[content_types].xml", "word/_rels/document.xml.rels", "xl/_rels/workbook.xml.rels")
 _MACRO_MARQUES = (b"vbaproject", b"macroenabled", b"macrosheet", b"activex")
 _DESCRIPTEUR_MAX = 1_000_000
 # ODF : un événement (`event-listener`, avec ou sans préfixe) ou un lien
 # `vnd.sun.star.script:` appelle un script déjà installé chez le lecteur, sans
 # macro embarquée. Cherchés dans tout `.xml` de l'archive, objets embarqués
-# compris, en flux et sous un budget global de décompression.
-_ODF_MARQUES = (b":event-listener", b"<event-listener", b"vnd.sun.star.script:", b'"macro:', b"'macro:")
-_ODF_XML_BUDGET = 256 * 1024 * 1024
+# compris, en flux et sous un budget global de décompression. Un document
+# chiffré (`encryption-data` du manifeste) ne peut pas être vérifié : refusé.
+_ODF_MARQUES = (
+    b":event-listener",
+    b"<event-listener",
+    b"vnd.sun.star.script:",
+    b'"macro:',
+    b"'macro:",
+    b":encryption-data",
+    b"<encryption-data",
+)
+_ODF_XML_BUDGET = 64 * 1024 * 1024
 _ODF_BLOC = 64 * 1024
 _MIMETYPE_MAX = 100  # « application/vnd.oasis.opendocument.spreadsheet » : 46 octets
 
@@ -58,6 +71,9 @@ _XML_AUTRES_DEBUTS = (b"\xff\xfe", b"\xfe\xff", b"\x4c\x6f\xa7\x94")  # UTF-16, 
 _XML_REFERENCE = re.compile(rb"&#(?:x([0-9a-f]{1,8})|([0-9]{1,8}));")
 _XML_REFERENCE_LONGUE = re.compile(rb"&#x?[0-9a-f]{9}")
 _XML_REFERENCE_MAX = len(b"&#x00000000;")
+# Par morceau lu : chaque référence coûte un appel Python au décodage, et un
+# logiciel de bureautique n'en écrit que pour quelques caractères de contrôle.
+_XML_REFERENCES_MAX = 4_000
 
 REFUS = "Type de fichier non accepté (PDF, PNG, JPEG, Word, Excel ou OpenDocument)."
 
@@ -78,9 +94,11 @@ def _decoder_reference(trouvee):
 
 def _porte_une_marque(xml, marques):
     """Cherche les marques dans un morceau de XML en minuscules, références de
-    caractères décodées. Entité déclarée ou référence démesurée : refusé par
-    prudence, aucun logiciel de bureautique n'en écrit."""
+    caractères décodées. Entité déclarée, référence démesurée ou références en
+    nombre : refusé par prudence, aucun logiciel de bureautique n'en écrit."""
     if b"<!entity" in xml or _XML_REFERENCE_LONGUE.search(xml):
+        return True
+    if xml.count(b"&#") > _XML_REFERENCES_MAX:
         return True
     decode = _XML_REFERENCE.sub(_decoder_reference, xml)
     return any(marque in decode for marque in marques)
@@ -96,8 +114,8 @@ def _porte_des_macros(archive, noms):
         bas = nom.lower()
         if any(motif in bas for motif in _MACRO_PARTIES) or bas.startswith(_MACRO_ODF):
             return True
-    for descripteur in _MACRO_DESCRIPTEURS:
-        if descripteur not in noms:
+    for descripteur in noms:
+        if descripteur.lower() not in _MACRO_DESCRIPTEURS:
             continue
         with archive.open(descripteur) as entree:
             contenu = entree.read(_DESCRIPTEUR_MAX + 1)
@@ -138,6 +156,8 @@ def _type_archive(fichier):
     try:
         with zipfile.ZipFile(fichier) as archive:
             noms = archive.namelist()
+            if len(noms) > _ENTREES_MAX or len({nom.lower() for nom in noms}) != len(noms):
+                return None
             # Bombe de décompression : la taille déclarée est écrite par l'auteur
             # du fichier, indépendamment du flux compressé, et bzip2/lzma
             # décompressent sans borne. Seules les méthodes des formats acceptés
@@ -155,7 +175,7 @@ def _type_archive(fichier):
                     type_odf = brut.decode("ascii", "replace").strip()
                     if type_odf in _ODF:
                         if _odf_appelle_un_script(archive, noms):
-                            raise ValidationError("Document à macros refusé.")
+                            raise ValidationError("Document à macros ou protégé par mot de passe refusé.")
                         return type_odf
             if "[Content_Types].xml" in noms:
                 for principal, type_ooxml in _OOXML.items():
