@@ -21,6 +21,7 @@
   {% endfor %}
   </tbody>
 </table>
+<p>Certifiée exacte par le président de séance{% if assemblee.president_seance %}, {{ assemblee.president_seance }}{% endif %}. Signature :</p>
 {% endif %}
 {% if peut_ecrire and refaisable %}
 <div class="sans-impression">

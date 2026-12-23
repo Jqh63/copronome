@@ -1,5 +1,8 @@
+from functools import wraps
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Count, ProtectedError
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -8,16 +11,30 @@ from django.views.decorators.http import require_POST
 
 from acces.droits import ECRIRE, LIRE, exige, peut, verifier
 from ag import convocation as regles_convocation
+from ag import proces_verbal as regles_pv
 from ag import seance
-from ag.forms import AssembleeForm, ConvocationForm, FeuilleForm, ParticipationForm, ResolutionForm, VoteForm
+from ag.forms import (
+    AssembleeForm,
+    ConvocationForm,
+    FeuilleForm,
+    ParticipationForm,
+    ProcesVerbalForm,
+    ReouvertureForm,
+    ReservesForm,
+    ResolutionForm,
+    RetraitForm,
+    VoteForm,
+)
 from ag.models import (
     EXPLICATIONS_MAJORITE,
+    AssembleeClose,
     AssembleeGenerale,
     Majorite,
     Resolution,
     Votant,
     ajouter,
     deplacer,
+    verrouiller,
 )
 from ag.resolutions_types import PAR_CODE, RESOLUTIONS_TYPES
 from copro.models import Copropriete
@@ -27,15 +44,36 @@ from copro.models import Copropriete
 DEMANDEURS = {"cs": "Le conseil syndical", "coproprietaires": "Un ou plusieurs copropriétaires"}
 
 
+def refuse_si_close(vue):
+    """Toute écriture se fait sous le verrou de l'assemblée (`verrouiller`) :
+    close, elle renvoie à sa page avec l'explication. À placer sous `exige`."""
+
+    @wraps(vue)
+    def enveloppe(request, *args, **kwargs):
+        try:
+            with transaction.atomic():
+                return vue(request, *args, **kwargs)
+        except AssembleeClose as erreur:
+            messages.error(request, erreur.message)
+            return redirect("ag:detail", pk=erreur.assemblee.pk)
+
+    return enveloppe
+
+
 def _assemblee(request, pk, action=LIRE):
     assemblee = get_object_or_404(AssembleeGenerale, pk=pk)
     verifier(request.user, action, "ag", assemblee)
-    return assemblee
+    return verrouiller(assemblee) if action == ECRIRE else assemblee
+
+
+def _peut_ecrire(request, assemblee):
+    return not assemblee.close_le and peut(request.user, ECRIRE, "ag", assemblee)
 
 
 def _resolution(request, pk):
     resolution = get_object_or_404(Resolution.objects.select_related("assemblee"), pk=pk)
     verifier(request.user, ECRIRE, "ag", resolution.assemblee)
+    verrouiller(resolution.assemblee)
     return resolution
 
 
@@ -68,7 +106,7 @@ def detail(request, pk):
             "resolutions": resolutions,
             "feuille_prete": feuille_prete,
             "types": RESOLUTIONS_TYPES,
-            "peut_ecrire": peut(request.user, ECRIRE, "ag", assemblee),
+            "peut_ecrire": _peut_ecrire(request, assemblee),
         },
     )
 
@@ -90,16 +128,19 @@ def _formulaire_assemblee(request, assemblee, titre):
 
 
 @exige(ECRIRE, "ag")
+@refuse_si_close
 def creer(request):
     return _formulaire_assemblee(request, None, "Préparer une assemblée")
 
 
 @exige(ECRIRE, "ag")
+@refuse_si_close
 def modifier(request, pk):
     return _formulaire_assemblee(request, _assemblee(request, pk, ECRIRE), "Modifier l'assemblée")
 
 
 @exige(ECRIRE, "ag")
+@refuse_si_close
 def ajouter_resolution(request, pk):
     assemblee = _assemblee(request, pk, ECRIRE)
     modele = request.GET.get("modele")
@@ -123,6 +164,7 @@ def ajouter_resolution(request, pk):
 
 
 @exige(ECRIRE, "ag")
+@refuse_si_close
 def modifier_resolution(request, pk):
     resolution = _resolution(request, pk)
     if resolution.votes.exists():
@@ -148,6 +190,7 @@ def modifier_resolution(request, pk):
 
 @exige(ECRIRE, "ag")
 @require_POST
+@refuse_si_close
 def deplacer_resolution(request, pk):
     resolution = _resolution(request, pk)
     sens = {"monter": -1, "descendre": 1}.get(request.POST.get("sens"))
@@ -162,6 +205,7 @@ def deplacer_resolution(request, pk):
 
 @exige(ECRIRE, "ag")
 @require_POST
+@refuse_si_close
 def supprimer_resolution(request, pk):
     resolution = _resolution(request, pk)
     try:
@@ -224,12 +268,13 @@ def convocation(request, pk):
             "limite_formulaire": seance.date_limite_formulaire(assemblee.date) if assemblee.date else None,
             "copropriete": Copropriete.courante(),
             "aujourdhui": timezone.localdate(),
-            "peut_ecrire": peut(request.user, ECRIRE, "ag", assemblee),
+            "peut_ecrire": _peut_ecrire(request, assemblee),
         },
     )
 
 
 @exige(ECRIRE, "ag")
+@refuse_si_close
 def modifier_convocation(request, pk):
     assemblee = _assemblee(request, pk, ECRIRE)
     form = ConvocationForm(request.POST or None, instance=assemblee)
@@ -276,7 +321,7 @@ def _refus(request, erreur):
 @exige(LIRE, "ag")
 def feuille(request, pk):
     assemblee = _assemblee(request, pk)
-    peut_ecrire = peut(request.user, ECRIRE, "ag", assemblee)
+    peut_ecrire = _peut_ecrire(request, assemblee)
     if request.method == "POST":
         verifier(request.user, ECRIRE, "ag", assemblee)
         form = FeuilleForm(request.POST)
@@ -307,9 +352,11 @@ def feuille(request, pk):
 
 
 @exige(ECRIRE, "ag")
+@refuse_si_close
 def participation(request, pk):
     votant = get_object_or_404(Votant.objects.select_related("assemblee"), pk=pk)
     verifier(request.user, ECRIRE, "ag", votant.assemblee)
+    verrouiller(votant.assemblee)
     form = ParticipationForm(request.POST or None, instance=votant)
     if request.method == "POST" and form.is_valid():
         try:
@@ -328,6 +375,7 @@ def participation(request, pk):
 
 
 @exige(ECRIRE, "ag")
+@refuse_si_close
 def voter(request, pk):
     resolution = _resolution(request, pk)
     tour = seance.tour_a_voter(resolution)
@@ -340,7 +388,13 @@ def voter(request, pk):
             else "Cette résolution n'est pas à voter maintenant.",
         )
         return redirect("ag:detail", pk=resolution.assemblee_id)
-    form = VoteForm(request.POST or None, participants=participants, tour=tour, amendee=resolution.amendee)
+    form = VoteForm(
+        request.POST or None,
+        participants=participants,
+        tour=tour,
+        amendee=resolution.amendee,
+        texte_vote=resolution.texte_vote,
+    )
     if request.method == "POST" and form.is_valid():
         # Une page restée ouverte ne doit pas saisir le second vote à la place du premier.
         if request.POST.get("tour") != str(tour):
@@ -348,7 +402,11 @@ def voter(request, pk):
             return redirect("ag:detail", pk=resolution.assemblee_id)
         try:
             resultat = seance.enregistrer_vote(
-                resolution, form.sens, request.user, amendee=form.cleaned_data.get("amendee", False)
+                resolution,
+                form.sens,
+                request.user,
+                amendee=form.cleaned_data.get("amendee", False),
+                texte_vote=form.cleaned_data.get("texte_vote", ""),
             )
         except ValidationError as erreur:
             _refus(request, erreur)
@@ -379,6 +437,7 @@ def voter(request, pk):
 
 @exige(ECRIRE, "ag")
 @require_POST
+@refuse_si_close
 def effacer_vote(request, pk):
     resolution = _resolution(request, pk)
     try:
@@ -388,3 +447,136 @@ def effacer_vote(request, pk):
     else:
         messages.success(request, "Dernier vote effacé.")
     return redirect("ag:detail", pk=resolution.assemblee_id)
+
+
+def _formulaire_resolution(request, resolution, form, titre, explication, enregistrer):
+    """Petite page à un champ sur une résolution : réserves ou retrait."""
+    if request.method == "POST" and form.is_valid():
+        try:
+            enregistrer()
+        except ValidationError as erreur:
+            _refus(request, erreur)
+        else:
+            messages.success(request, f"« {resolution.titre} » : enregistré.")
+        return redirect("ag:detail", pk=resolution.assemblee_id)
+    return render(
+        request,
+        "ag/note_resolution.html",
+        {"form": form, "resolution": resolution, "titre": titre, "explication": explication},
+        status=400 if form.errors else 200,
+    )
+
+
+@exige(ECRIRE, "ag")
+@refuse_si_close
+def noter_reserves(request, pk):
+    resolution = _resolution(request, pk)
+    form = ReservesForm(request.POST or None, instance=resolution)
+    return _formulaire_resolution(
+        request,
+        resolution,
+        form,
+        "Réserves",
+        "Elles figureront au procès-verbal, sous le résultat du vote.",
+        lambda: form.save(),
+    )
+
+
+@exige(ECRIRE, "ag")
+@refuse_si_close
+def noter_retrait(request, pk):
+    resolution = _resolution(request, pk)
+    form = RetraitForm(request.POST if request.method == "POST" else None, instance=resolution)
+    return _formulaire_resolution(
+        request,
+        resolution,
+        form,
+        "Ne pas mettre au vote",
+        "La résolution reste au procès-verbal, avec la raison. Si une autre lui sert de repli, "
+        "le repli est alors mis au vote. Pour la remettre au vote, videz ce champ.",
+        lambda: seance.noter_retrait(
+            Resolution.objects.get(pk=resolution.pk), form.cleaned_data["retrait_motif"], request.user
+        ),
+    )
+
+
+# Procès-verbal et clôture
+
+
+@exige(LIRE, "ag")
+def proces_verbal(request, pk):
+    """Procès-verbal à imprimer et à faire signer (décret, art. 17)."""
+    assemblee = _assemblee(request, pk)
+    resolutions = assemblee.ordre_du_jour()
+    for resolution in resolutions:
+        resolution.tours = regles_pv.tours_detailles(resolution)
+        resolution.issue = seance.issue(resolution)
+        resolution.libelle_issue = seance.LIBELLES_ISSUE[resolution.issue]
+    votants = list(assemblee.votants.select_related("mandataire"))
+    return render(
+        request,
+        "ag/proces_verbal.html",
+        {
+            "assemblee": assemblee,
+            "resolutions": resolutions,
+            "presence": regles_pv.presence(votants),
+            "voix_total": sum(v.voix for v in votants),
+            "pouvoirs_attribues": [v for v in votants if v.pouvoir_attribue_par],
+            "obstacles": [] if assemblee.close_le else regles_pv.obstacles(assemblee, resolutions),
+            "copropriete": Copropriete.courante(),
+            "peut_ecrire": _peut_ecrire(request, assemblee),
+            "peut_rouvrir": regles_pv.peut_rouvrir(assemblee) and peut(request.user, ECRIRE, "ag", assemblee),
+            "limite_correction": regles_pv.limite_correction(assemblee) if assemblee.date else None,
+            "reouverture": ReouvertureForm(),
+        },
+    )
+
+
+@exige(ECRIRE, "ag")
+@refuse_si_close
+def modifier_proces_verbal(request, pk):
+    assemblee = _assemblee(request, pk, ECRIRE)
+    form = ProcesVerbalForm(request.POST or None, instance=assemblee)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Procès-verbal complété.")
+        return redirect("ag:proces_verbal", pk=pk)
+    return render(
+        request,
+        "ag/modifier_proces_verbal.html",
+        {"form": form, "assemblee": assemblee},
+        status=400 if form.errors else 200,
+    )
+
+
+@exige(ECRIRE, "ag")
+@require_POST
+@refuse_si_close
+def cloturer(request, pk):
+    assemblee = _assemblee(request, pk, ECRIRE)
+    try:
+        regles_pv.cloturer(assemblee, request.user)
+    except ValidationError as erreur:
+        _refus(request, erreur)
+    else:
+        messages.success(request, "Assemblée clôturée : imprimez le procès-verbal et faites-le signer.")
+    return redirect("ag:proces_verbal", pk=pk)
+
+
+@exige(ECRIRE, "ag")
+@require_POST
+def rouvrir(request, pk):
+    """Seule écriture permise sur une assemblée close."""
+    assemblee = _assemblee(request, pk)
+    verifier(request.user, ECRIRE, "ag", assemblee)
+    form = ReouvertureForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Dites ce qu'il faut corriger.")
+        return redirect("ag:proces_verbal", pk=pk)
+    try:
+        regles_pv.rouvrir(assemblee, form.cleaned_data["motif"], request.user)
+    except ValidationError as erreur:
+        _refus(request, erreur)
+    else:
+        messages.success(request, "Assemblée rouverte : corrigez, puis clôturez de nouveau.")
+    return redirect("ag:detail", pk=pk)

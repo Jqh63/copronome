@@ -12,14 +12,10 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from ag.majorites import Decompte, adoptee, majorite_du_second_vote
-from ag.models import AssembleeGenerale, Majorite, Resolution, Votant, Vote
+from ag.models import Majorite, Resolution, Votant, Vote, verrouiller
 from audit.models import Action, journaliser
 
 POUVOIRS_MAX = 3  # loi, art. 22 I, al. 3
-
-
-def _verrou(assemblee):
-    return AssembleeGenerale.objects.select_for_update().get(pk=assemblee.pk)
 
 
 # Feuille de présence
@@ -52,7 +48,7 @@ def _groupes(cle, date):
 @transaction.atomic
 def ouvrir_feuille(assemblee, cle, acteur):
     """Crée la feuille de présence ; la refait tant qu'aucun vote n'existe."""
-    assemblee = _verrou(assemblee)
+    assemblee = verrouiller(assemblee)
     if assemblee.date is None:
         raise ValidationError("Fixez d'abord la date de l'assemblée : elle dit qui est copropriétaire.")
     if Vote.objects.filter(resolution__assemblee=assemblee).exists():
@@ -120,7 +116,7 @@ def _verifier_pouvoirs(votant, votants):
 @transaction.atomic
 def noter_participation(votant, acteur):
     """Contrôle et enregistre la participation saisie sur `votant`."""
-    assemblee = _verrou(votant.assemblee)
+    assemblee = verrouiller(votant.assemblee)
     Mode = Votant.Mode
     if votant.mode != Mode.REPRESENTE:
         votant.mandataire, votant.mandataire_externe, votant.pouvoir_attribue_par = None, "", ""
@@ -212,6 +208,7 @@ class Issue:
     SANS_OBJET = "sans_objet"
     EN_ATTENTE = "en_attente"
     SANS_VOTE = "sans_vote"
+    RETIREE = "retiree"
 
 
 LIBELLES_ISSUE = {
@@ -222,6 +219,7 @@ LIBELLES_ISSUE = {
     Issue.SANS_OBJET: "Sans objet",
     Issue.EN_ATTENTE: "En attente",
     Issue.SANS_VOTE: "Sans vote",
+    Issue.RETIREE: "Pas mise au vote",
 }
 
 
@@ -234,11 +232,14 @@ def issue(resolution):
         if dernier.adoptee:
             return Issue.ADOPTEE
         return Issue.SECOND_VOTE if dernier.second_vote else Issue.REJETEE
+    if resolution.retrait_motif:
+        return Issue.RETIREE
     if resolution.si_rejet_de_id:
         visee = issue(resolution.si_rejet_de)
         if visee in (Issue.ADOPTEE, Issue.SANS_OBJET):
             return Issue.SANS_OBJET
-        if visee != Issue.REJETEE:
+        # Retirée (candidat qui renonce…) : pas adoptée, donc le repli se vote.
+        if visee not in (Issue.REJETEE, Issue.RETIREE):
             return Issue.EN_ATTENTE
     return Issue.A_VOTER
 
@@ -254,9 +255,9 @@ def _refuser_si_repli_vote(resolution):
 
 
 @transaction.atomic
-def enregistrer_vote(resolution, sens_par_votant, acteur, amendee=False):
+def enregistrer_vote(resolution, sens_par_votant, acteur, amendee=False, texte_vote=""):
     """Enregistre un tour : un sens pour chaque participant, ni plus ni moins."""
-    _verrou(resolution.assemblee)
+    verrouiller(resolution.assemblee)
     resolution = Resolution.objects.select_related("assemblee", "si_rejet_de").get(pk=resolution.pk)
     tour = tour_a_voter(resolution)
     if tour is None:
@@ -271,9 +272,10 @@ def enregistrer_vote(resolution, sens_par_votant, acteur, amendee=False):
         for pk, sens in sens_par_votant.items()
     ):
         raise ValidationError("« Rien de coché » ne vaut que pour un vote par correspondance.")
-    if tour == 1 and resolution.amendee != amendee:
+    if tour == 1:
         resolution.amendee = amendee
-        resolution.save(update_fields=["amendee"])
+        resolution.texte_vote = texte_vote if amendee else ""
+        resolution.save(update_fields=["amendee", "texte_vote"])
     Vote.objects.bulk_create(
         Vote(
             resolution=resolution,
@@ -301,9 +303,21 @@ def enregistrer_vote(resolution, sens_par_votant, acteur, amendee=False):
 
 
 @transaction.atomic
+def noter_retrait(resolution, motif, acteur):
+    """Une résolution inscrite mais pas mise au vote ; motif vide = remise au vote."""
+    verrouiller(resolution.assemblee)
+    if resolution.votes.exists():
+        raise ValidationError("Cette résolution est votée.")
+    _refuser_si_repli_vote(resolution)
+    resolution.retrait_motif = motif
+    resolution.save(update_fields=["retrait_motif"])
+    journaliser(Action.AG_RETRAIT, acteur, resolution, retiree=bool(motif))
+
+
+@transaction.atomic
 def effacer_vote(resolution, acteur):
     """Efface le dernier tour saisi, pour corriger une erreur ; tracé au journal."""
-    _verrou(resolution.assemblee)
+    verrouiller(resolution.assemblee)
     _refuser_si_repli_vote(resolution)
     tour = resolution.votes.order_by("-tour").values_list("tour", flat=True).first()
     if tour is None:

@@ -75,6 +75,27 @@ class AssembleeGenerale(models.Model):
     cle_voix = models.ForeignKey(
         CleRepartition, null=True, blank=True, editable=False, on_delete=models.PROTECT, related_name="+"
     )
+    # Procès-verbal (décret, art. 15 et 17).
+    president_seance = models.CharField(
+        "président de séance",
+        max_length=200,
+        blank=True,
+        help_text="Élu par l'assemblée en début de réunion ; jamais le syndic ni ses proches",
+    )
+    secretaire = models.CharField(
+        "secrétaire",
+        max_length=200,
+        blank=True,
+        help_text="Le syndic, sauf si l'assemblée en décide autrement",
+    )
+    scrutateurs = models.CharField(max_length=300, blank=True, help_text="S'il y en a")
+    heure_fin = models.TimeField("fin de la réunion", null=True, blank=True)
+    incidents_techniques = models.TextField(
+        blank=True,
+        help_text="Panne de visioconférence ou de téléphone qui a empêché quelqu'un de voter : "
+        "qui, et sur quelle résolution",
+    )
+    close_le = models.DateTimeField("clôturée le", null=True, blank=True, editable=False)
     cree_le = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -135,6 +156,18 @@ class Resolution(models.Model):
         default=False,
         editable=False,
         help_text="Un vote « pour » par correspondance ne compte alors plus (loi, art. 17-1 A)",
+    )
+    texte_vote = models.TextField("texte voté, modifié en séance", blank=True, editable=False)
+    reserves = models.TextField(
+        "réserves",
+        blank=True,
+        help_text="Réserves d'un opposant sur la régularité de la décision, avec son nom (décret, art. 17)",
+    )
+    retrait_motif = models.CharField(
+        "pas mise au vote, pourquoi",
+        max_length=300,
+        blank=True,
+        help_text="Ex. : le candidat s'est retiré. Vide si la résolution est votée",
     )
 
     class Meta:
@@ -268,15 +301,27 @@ class Vote(models.Model):
         return f"{self.votant} : {self.get_sens_display().lower()}"
 
 
-def _verrouiller(assemblee):
-    """Sérialise les changements d'ordre d'une même assemblée."""
-    AssembleeGenerale.objects.select_for_update().get(pk=assemblee.pk)
+class AssembleeClose(ValidationError):
+    """Écriture refusée : le procès-verbal est établi."""
+
+    def __init__(self, assemblee):
+        super().__init__("Cette assemblée est clôturée : plus rien ne change.")
+        self.assemblee = assemblee
+
+
+def verrouiller(assemblee):
+    """Sérialise les écritures d'une même assemblée et les refuse une fois
+    qu'elle est close. À appeler dans une transaction, avant toute écriture."""
+    assemblee = AssembleeGenerale.objects.select_for_update().get(pk=assemblee.pk)
+    if assemblee.close_le:
+        raise AssembleeClose(assemblee)
+    return assemblee
 
 
 @transaction.atomic
 def ajouter(resolution):
     """Place la résolution en fin d'ordre du jour."""
-    _verrouiller(resolution.assemblee)
+    verrouiller(resolution.assemblee)
     dernier = resolution.assemblee.resolutions.aggregate(dernier=models.Max("rang"))["dernier"]
     resolution.rang = (dernier or 0) + 1
     resolution.full_clean()
@@ -288,7 +333,7 @@ def ajouter(resolution):
 def deplacer(resolution, sens):
     """Échange la résolution avec sa voisine (`sens` : -1 monte, +1 descend).
     Refuse de placer un repli avant la résolution qu'il remplace."""
-    _verrouiller(resolution.assemblee)
+    verrouiller(resolution.assemblee)
     ordre = list(resolution.assemblee.resolutions.all())
     depart = next(i for i, r in enumerate(ordre) if r.pk == resolution.pk)
     arrivee = depart + sens
