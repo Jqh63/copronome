@@ -160,6 +160,12 @@ ACCOUNT_PREVENT_ENUMERATION = True
 ACCOUNT_EMAIL_UNKNOWN_ACCOUNTS = False
 ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = True
 ACCOUNT_LOGIN_ON_PASSWORD_RESET = False
+# Session laissée ouverte ou volée : changer l'adresse d'un compte sans second
+# facteur redemande le mot de passe (avec, allauth le refuse), et tout
+# changement sensible (mot de passe, adresse, second facteur) prévient le
+# titulaire par mail. Les deux sont éteints par défaut.
+ACCOUNT_REAUTHENTICATION_REQUIRED = True
+ACCOUNT_EMAIL_NOTIFICATIONS = True
 
 # Second facteur : passkey proposée par défaut, TOTP en secours (ADR, § 6).
 MFA_SUPPORTED_TYPES = ["webauthn", "totp", "recovery_codes"]

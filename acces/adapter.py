@@ -1,6 +1,10 @@
+import logging
+
 from allauth.account.adapter import DefaultAccountAdapter
 
 from copro.identite import expediteur, nom_affiche, pied_de_mail
+
+journal = logging.getLogger(__name__)
 
 
 class AdaptateurCompte(DefaultAccountAdapter):
@@ -20,3 +24,11 @@ class AdaptateurCompte(DefaultAccountAdapter):
         le pied commun passe ici (gabarit `account/email/base_message.txt`)."""
         context = {"pied_de_mail": pied_de_mail(), **context}
         super().send_mail(template_prefix, email, context)
+
+    def send_notification_mail(self, template_prefix, user, context=None, email=None):
+        """Avis « votre compte a changé ». Le changement est déjà fait : un
+        relais mail en panne ne doit pas le montrer en erreur."""
+        try:
+            super().send_notification_mail(template_prefix, user, context=context, email=email)
+        except Exception:
+            journal.exception("avis de changement du compte %s non envoyé", user.pk)
