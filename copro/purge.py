@@ -15,6 +15,10 @@ Lu sur Légifrance le 2026-11-27.
 L'effacement anonymise la fiche au lieu de la supprimer : l'historique des
 lots (qui a détenu quoi, quand) garde ses dates, sans nom ni coordonnées.
 Une personne liée à un compte actif n'est jamais effacée (signalée à part).
+
+Hors purge : les noms et adresses des feuilles de présence d'AG (`ag.Votant`),
+copie figée gardée sans limite comme le procès-verbal, dont la feuille est une
+annexe (décret n° 67-223, art. 17 et 33, lus sur Légifrance le 2026-12-23).
 """
 
 from django.db import transaction
