@@ -39,6 +39,14 @@ class ResolutionType:
 
 RESOLUTIONS_TYPES = (
     ResolutionType(
+        "bureau",
+        "Désignation du président de séance, du secrétaire ou d'un scrutateur",
+        Majorite.ARTICLE_24,
+        "Loi du 10 juillet 1965, art. 24 I et 22 ; décret du 17 mars 1967, art. 15 "
+        "(le syndic, ses proches et ses employés ne peuvent pas présider)",
+        "L'assemblée générale désigne … en qualité de … de séance.",
+    ),
+    ResolutionType(
         "designation-syndic",
         "Désignation du syndic et approbation de son contrat",
         Majorite.ARTICLE_25,

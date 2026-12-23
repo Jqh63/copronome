@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load jours %}
+{% block titre %}Procès-verbal — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'ag:detail' assemblee.pk %}">← Retour à l'assemblée</a>{% endblock %}
+{% block contenu %}
+<div class="sans-impression">
+  {% if assemblee.close_le %}
+  <p class="condition">Assemblée clôturée le {{ assemblee.close_le|jour }} : ce procès-verbal ne change plus.</p>
+  <p class="explication">Imprimez-le et faites-le signer par le président, le secrétaire et les scrutateurs, au plus tard le {{ limite_correction|jour }} (décret du 17 mars 1967, art. 17). Joignez la <a href="{% url 'ag:feuille' assemblee.pk %}">feuille de présence</a>.</p>
+  <p class="explication">Le syndic le notifie ensuite, dans le mois qui suit l'assemblée, à ceux qui ont voté contre et aux absents : ils ont deux mois pour contester (loi du 10 juillet 1965, art. 42).</p>
+  {% if peut_rouvrir %}
+  <details class="plus"><summary>Corriger une erreur avant la signature</summary>
+    <form method="post" action="{% url 'ag:rouvrir' assemblee.pk %}">{% csrf_token %}{{ reouverture.as_p }}<button type="submit" class="second">Rouvrir l'assemblée</button></form>
+  </details>
+  {% endif %}
+  {% else %}
+  <p class="explication">Projet : il se remplit au fil des votes. Relisez-le, puis clôturez l'assemblée pour le figer.</p>
+  {% if obstacles %}<div class="avertissement">Avant de clôturer :<ul>{% for obstacle in obstacles %}<li>{{ obstacle }}</li>{% endfor %}</ul></div>{% endif %}
+  {% if peut_ecrire %}
+  <div class="actions">
+    <a class="bouton{% if not obstacles %} second{% endif %}" href="{% url 'ag:modifier_proces_verbal' assemblee.pk %}">Compléter le procès-verbal</a>
+    {% if not obstacles %}<form method="post" action="{% url 'ag:cloturer' assemblee.pk %}">{% csrf_token %}<button type="submit">Clôturer l'assemblée</button></form>{% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+<article class="courrier">
+  {% if not assemblee.close_le %}<p><strong>PROJET, non définitif</strong></p>{% endif %}
+  <h1>Procès-verbal de l'assemblée générale des copropriétaires</h1>
+  <p>{{ copropriete.nom|default:nom_instance }}{% if copropriete.adresse %}<br>{{ copropriete.adresse|linebreaksbr }}{% endif %}{% if copropriete.commune %}<br>{{ copropriete.commune }}{% endif %}{% if copropriete.immatriculation %}<br>Immatriculation : {{ copropriete.immatriculation }}{% endif %}</p>
+  <p>Les copropriétaires se sont réunis en assemblée générale {% if assemblee.date %}le {{ assemblee.date|jour:"nom" }}{% endif %}{% if assemblee.heure %} à {{ assemblee.heure|time:"H:i" }}{% endif %}{% if assemblee.lieu %}, {{ assemblee.lieu }}{% endif %}{% if assemblee.organisateur %}, sur convocation de {{ assemblee.organisateur }}{% if assemblee.convocation_envoyee_le %} envoyée le {{ assemblee.convocation_envoyee_le|jour }}{% endif %}{% endif %}.</p>
+  <p><strong>Président de séance :</strong> {{ assemblee.president_seance|default:"………………" }}<br>
+  <strong>Secrétaire :</strong> {{ assemblee.secretaire|default:"………………" }}{% if assemblee.scrutateurs %}<br>
+  <strong>Scrutateurs :</strong> {{ assemblee.scrutateurs }}{% endif %}</p>
+  <h2>Présence</h2>
+  <p>D'après la feuille de présence annexée, sur {{ voix_total }} voix au total :</p>
+  <ul>{% for libelle, votants, voix in presence %}<li><strong>{{ libelle }}</strong>, {{ votants|length }} copropriétaire{{ votants|pluralize }}, {{ voix }} voix : {% include "ag/noms.html" %}</li>{% endfor %}</ul>
+  {% if pouvoirs_attribues %}<p>Pouvoirs reçus sans nom de mandataire :</p><ul>{% for votant in pouvoirs_attribues %}<li>celui de {{ votant.nom }} a été attribué à {{ votant.nom_du_mandataire }} par {{ votant.pouvoir_attribue_par }}</li>{% endfor %}</ul>{% endif %}
+  <h2>Décisions</h2>
+  {% for resolution in resolutions %}
+  <section class="decision">
+    <h3>Question n° {{ resolution.numero }} : {{ resolution.titre }}</h3>
+    {% if resolution.texte_vote %}<p><strong>Texte voté, modifié en séance :</strong> {{ resolution.texte_vote|linebreaksbr }}</p>{% else %}<p>{{ resolution.texte|linebreaksbr }}</p>{% endif %}
+    {% for tour in resolution.tours %}{% with r=tour.resultat %}
+    <p><strong>{% if r.tour == 2 %}Second vote{% else %}Vote{% endif %}, {{ r.libelle_majorite }} :</strong> pour {{ r.decompte.voix_pour }} voix, contre {{ r.decompte.voix_contre }} voix, abstention {{ r.decompte.voix_abstention }} voix ; {{ r.decompte.membres_pour }} copropriétaire{{ r.decompte.membres_pour|pluralize }} pour sur {{ r.decompte.membres_total }}.</p>
+    {% if tour.opposants %}<p>Ont voté contre : {% include "ag/noms.html" with votants=tour.opposants %}.</p>{% endif %}
+    {% if tour.abstentions %}<p>Se sont abstenus : {% include "ag/noms.html" with votants=tour.abstentions %}.</p>{% endif %}
+    {% if tour.assimiles %}<p>Assimilés à des défaillants, ayant voté pour par correspondance un texte modifié en séance : {% include "ag/noms.html" with votants=tour.assimiles %}.</p>{% endif %}
+    {% if tour.sans_reponse %}<p>Formulaire par correspondance sans réponse à cette question, non compté : {% include "ag/noms.html" with votants=tour.sans_reponse %}.</p>{% endif %}
+    {% endwith %}{% endfor %}
+    <p><strong>{% if resolution.issue == "adoptee" %}La résolution est adoptée.{% elif resolution.issue == "rejetee" %}La résolution est rejetée.{% elif resolution.issue == "sans_objet" %}Sans objet : la question n° {{ resolution.condition.numero }} n'a pas été rejetée, celle-ci n'a pas été mise au vote.{% elif resolution.issue == "retiree" %}Pas mise au vote : {{ resolution.retrait_motif }}{% elif resolution.issue == "sans_vote" %}Point d'information, sans vote.{% else %}{{ resolution.libelle_issue }}{% endif %}</strong></p>
+    {% if resolution.reserves %}<p><strong>Réserves :</strong> {{ resolution.reserves|linebreaksbr }}</p>{% endif %}
+  </section>
+  {% endfor %}
+  {% if assemblee.incidents_techniques %}<h2>Incidents techniques</h2><p>{{ assemblee.incidents_techniques|linebreaksbr }}</p>{% endif %}
+  {% if assemblee.heure_fin %}<p>La réunion a pris fin à {{ assemblee.heure_fin|time:"H:i" }}.</p>{% endif %}
+  <h2>Contestation</h2>
+  <p>Article 42, alinéa 2, de la loi n° 65-557 du 10 juillet 1965 :</p>
+  <p>« Les actions en contestation des décisions des assemblées générales doivent, à peine de déchéance, être introduites par les copropriétaires opposants ou défaillants dans un délai de deux mois à compter de la notification du procès-verbal d'assemblée, sans ses annexes. Cette notification est réalisée par le syndic dans le délai d'un mois à compter de la tenue de l'assemblée générale. »</p>
+  <div class="signatures"><p>Le président de séance</p><p>Le secrétaire</p>{% if assemblee.scrutateurs %}<p>Les scrutateurs</p>{% endif %}</div>
+  <p>Annexe : feuille de présence.</p>
+</article>
+{% endblock %}

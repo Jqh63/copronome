@@ -35,6 +35,9 @@ class Action(models.TextChoices):
     AG_PRESENCE = "ag_presence", "Participation à une AG modifiée"
     AG_VOTE = "ag_vote", "Vote d'AG enregistré"
     AG_VOTE_EFFACE = "ag_vote_efface", "Vote d'AG effacé"
+    AG_RETRAIT = "ag_retrait", "Résolution d'AG retirée ou remise au vote"
+    AG_CLOTUREE = "ag_cloturee", "Assemblée générale clôturée"
+    AG_ROUVERTE = "ag_rouverte", "Assemblée générale rouverte"
 
 
 class JournalAuditQuerySet(models.QuerySet):
