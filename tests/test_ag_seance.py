@@ -9,7 +9,7 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from acces.models import Role
-from ag import seance
+from ag import seance, views
 from ag.majorites import Decompte, adoptee, majorite_du_second_vote
 from ag.models import AssembleeGenerale, Majorite, Resolution, Votant, Vote, ajouter
 from ag.seance import Issue
@@ -387,6 +387,46 @@ def test_parcours_complet_sur_la_demo(president):
     assert "ne change plus" in page
     president.post(reverse("ag:supprimer_resolution", args=[comptes.pk]))
     assert Resolution.objects.filter(pk=comptes.pk).exists()
+
+
+def _pendant_l_attente_du_verrou(monkeypatch, action):
+    """Joue `action` au moment où la vue demande le verrou : une autre écriture
+    finit juste avant qu'elle l'obtienne."""
+    reste = [action]
+
+    def verrouiller(assemblee):
+        if reste:
+            reste.pop()()
+        return verrou(assemblee)
+
+    verrou = views.verrouiller
+    monkeypatch.setattr(views, "verrouiller", verrouiller)
+
+
+def test_noter_des_reserves_garde_le_vote_enregistre_pendant_l_attente(ag, cle, president, monkeypatch):
+    v = _feuille(ag, cle, 400, 600)
+    resolution = _resolution(ag)
+    for nom in ("P01", "P02"):
+        _noter(v[nom], Mode.PRESENT)
+    sens = {v["P01"].pk: Sens.POUR, v["P02"].pk: Sens.CONTRE}
+    _pendant_l_attente_du_verrou(
+        monkeypatch,
+        lambda: seance.enregistrer_vote(resolution, sens, None, amendee=True, texte_vote="Texte modifié"),
+    )
+    president.post(reverse("ag:noter_reserves", args=[resolution.pk]), {"reserves": "P02 : réserve"})
+    resolution.refresh_from_db()
+    assert (resolution.amendee, resolution.texte_vote) == (True, "Texte modifié")
+    assert resolution.reserves == "P02 : réserve"
+
+
+def test_noter_une_presence_ne_ressuscite_pas_une_ligne_de_l_ancienne_feuille(
+    ag, cle, president, monkeypatch
+):
+    ancien = _feuille(ag, cle, 400, 600)["P01"]
+    _pendant_l_attente_du_verrou(monkeypatch, lambda: seance.ouvrir_feuille(ag, cle, None))
+    reponse = president.post(reverse("ag:participation", args=[ancien.pk]), {"mode": Mode.PRESENT})
+    assert reponse.status_code == 404
+    assert ag.votants.count() == 2
 
 
 def test_page_de_vote_perimee_n_enregistre_pas_le_second_vote(ag, cle, president):
