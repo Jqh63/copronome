@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titre %}{{ votant.nom }} — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'ag:feuille' assemblee.pk %}">← Retour à la feuille de présence</a>{% endblock %}
+{% block contenu %}
+<h1>{{ votant.nom }}</h1>
+<p class="explication">{{ votant.voix }} voix, lots {{ votant.lots }}. S'il vient alors qu'il avait voté par correspondance, choisissez « Présent » : son formulaire ne compte plus.</p>
+<form method="post">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for champ in form %}{% include "incidents/champ.html" %}{% endfor %}
+  <button type="submit">Enregistrer</button>
+</form>
+{% endblock %}

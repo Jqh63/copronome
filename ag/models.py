@@ -1,7 +1,8 @@
 """Assemblées générales : préparation des résolutions (ADR de conception, § 2).
 
-Premier lot : préparer l'ordre du jour et sortir la demande d'inscription à
-notifier au syndic. Une assemblée concerne toute la copropriété : pas de
+Préparation (ordre du jour, demande d'inscription à notifier au syndic),
+puis séance : feuille de présence, pouvoirs et votes (`ag.seance`), majorités
+(`ag.majorites`). Une assemblée concerne toute la copropriété : pas de
 `batiment` (acces.droits, DOMAINES_COPRO_ENTIERE).
 
 Les règles de droit citées ici ont été lues sur Légifrance le 2026-12-23
@@ -12,6 +13,7 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import F, Q
 
+from copro.models import CleRepartition
 from echeances.models import BORNES_DATE
 
 
@@ -45,6 +47,9 @@ class AssembleeGenerale(models.Model):
     heure = models.TimeField(null=True, blank=True)
     lieu = models.CharField(max_length=200, blank=True)
     notes = models.TextField(blank=True, help_text="Notes de préparation, jamais imprimées")
+    cle_voix = models.ForeignKey(
+        CleRepartition, null=True, blank=True, editable=False, on_delete=models.PROTECT, related_name="+"
+    )
     cree_le = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -100,6 +105,13 @@ class Resolution(models.Model):
         help_text="Pour une solution de repli. Vide = toujours soumise au vote",
     )
 
+    amendee = models.BooleanField(
+        "texte modifié en séance",
+        default=False,
+        editable=False,
+        help_text="Un vote « pour » par correspondance ne compte alors plus (loi, art. 17-1 A)",
+    )
+
     class Meta:
         ordering = ["rang", "pk"]
         verbose_name = "résolution"
@@ -140,6 +152,92 @@ class Resolution(models.Model):
             raise ValidationError({"si_rejet_de": "Un point sans vote ne peut pas être rejeté."})
         if self.rang is not None and visee.rang >= self.rang:
             raise ValidationError({"si_rejet_de": "Le repli doit être voté après la résolution visée."})
+
+
+class Votant(models.Model):
+    """Ligne de la feuille de présence (décret, art. 14) : un copropriétaire,
+    ou les cotitulaires d'un lot, qui n'ont qu'un représentant (loi, art. 23).
+
+    Copie figée à l'ouverture de la feuille : une vente ou une correction de
+    tantièmes ne réécrit pas une assemblée tenue."""
+
+    class Mode(models.TextChoices):
+        ABSENT = "absent", "Absent"
+        PRESENT = "present", "Présent"
+        DISTANCE = "distance", "À distance (visioconférence, téléphone)"
+        REPRESENTE = "represente", "Représenté (pouvoir)"
+        CORRESPONDANCE = "correspondance", "Vote par correspondance"
+
+    assemblee = models.ForeignKey(AssembleeGenerale, on_delete=models.CASCADE, related_name="votants")
+    nom = models.CharField(max_length=500)
+    adresse = models.TextField(blank=True)
+    lots = models.TextField()
+    voix = models.PositiveIntegerField()
+    cotitulaires = models.BooleanField(default=False)
+    mode = models.CharField("participation", max_length=15, choices=Mode.choices, default=Mode.ABSENT)
+    representant_commun = models.CharField(
+        max_length=200, blank=True, help_text="Indivision ou usufruit : la personne qui vote pour tous"
+    )
+    mandataire = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="mandants",
+        verbose_name="pouvoir donné à un copropriétaire",
+    )
+    mandataire_externe = models.CharField(
+        "ou à une autre personne", max_length=300, blank=True, help_text="Nom et adresse"
+    )
+    pouvoir_attribue_par = models.CharField(
+        "pouvoir en blanc attribué par",
+        max_length=200,
+        blank=True,
+        help_text="Seulement si le pouvoir ne nommait personne : qui a désigné le mandataire",
+    )
+    formulaire_recu_le = models.DateField(
+        "formulaire reçu le", null=True, blank=True, help_text="Pour un vote par correspondance"
+    )
+
+    class Meta:
+        ordering = ["nom", "pk"]
+        verbose_name = "votant"
+
+    def __str__(self):
+        return self.nom
+
+    @property
+    def participe(self):
+        return self.mode != self.Mode.ABSENT
+
+    @property
+    def nom_du_mandataire(self):
+        return self.mandataire.nom if self.mandataire_id else self.mandataire_externe
+
+
+class Vote(models.Model):
+    class Sens(models.TextChoices):
+        POUR = "pour", "Pour"
+        CONTRE = "contre", "Contre"
+        ABSTENTION = "abstention", "Abstention"
+
+    resolution = models.ForeignKey(Resolution, on_delete=models.PROTECT, related_name="votes")
+    votant = models.ForeignKey(Votant, on_delete=models.PROTECT, related_name="votes")
+    tour = models.PositiveSmallIntegerField(default=1)
+    sens = models.CharField(max_length=10, choices=Sens.choices)
+    # Copié au moment du vote : la participation peut changer en séance.
+    par_correspondance = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["votant__nom", "pk"]
+        verbose_name = "vote"
+        constraints = [
+            models.UniqueConstraint(fields=["resolution", "votant", "tour"], name="vote_unique_par_tour"),
+            models.CheckConstraint(condition=Q(tour__in=(1, 2)), name="vote_tour_1_ou_2"),
+        ]
+
+    def __str__(self):
+        return f"{self.votant} : {self.get_sens_display().lower()}"
 
 
 def _verrouiller(assemblee):
