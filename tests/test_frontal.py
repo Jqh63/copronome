@@ -68,6 +68,15 @@ def test_options_de_securite():
     assert "reverse_proxy {args[0]}:8000" in conf
 
 
+def test_un_client_lent_n_atteint_pas_l_app():
+    """Le corps est gardé en entier par le frontal, à la même borne que le refus."""
+    conf = f.generer(reg(inst("iaaaa00000001", "a-vichy")))
+    borne = "{$COPRONOME_CORPS_MAX_MO:21}MiB"
+    assert f"\t\tmax_size {borne}\n" in conf
+    assert f"\t\trequest_buffers {borne}\n" in conf
+    assert "\t\t\tread_body 5m\n" in conf
+
+
 def test_journal_masque_les_memes_prefixes_que_django():
     conf = f.generer(reg())
     ligne = next(x for x in conf.splitlines() if "request>uri regexp" in x)

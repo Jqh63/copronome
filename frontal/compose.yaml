@@ -19,6 +19,10 @@ services:
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     security_opt: ["no-new-privileges:true"]
+    # Les envois sont gardés en mémoire jusqu'à leur fin (exploitation/frontal.py) :
+    # un afflux tue ce conteneur, relancé seul, sans affamer le serveur.
+    mem_limit: ${COPRONOME_FRONTAL_MEMOIRE_MAX:-768m}
+    memswap_limit: ${COPRONOME_FRONTAL_MEMOIRE_MAX:-768m}
     environment:
       COPRONOME_CORPS_MAX_MO: ${COPRONOME_CORPS_MAX_MO:-21}
     ports:
