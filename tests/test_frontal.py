@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+from django.urls import reverse
 
 from copronome.journal import PREFIXES_A_JETON
 from exploitation import frontal as f
@@ -71,10 +72,47 @@ def test_options_de_securite():
 def test_un_client_lent_n_atteint_pas_l_app():
     """Le corps est gardé en entier par le frontal, à la même borne que le refus."""
     conf = f.generer(reg(inst("iaaaa00000001", "a-vichy")))
-    borne = "{$COPRONOME_CORPS_MAX_MO:21}MiB"
-    assert f"\t\tmax_size {borne}\n" in conf
-    assert f"\t\trequest_buffers {borne}\n" in conf
+    for borne in ("{$COPRONOME_CORPS_MAX_MO:21}MiB", "256KiB"):
+        assert conf.count(f"max_size {borne}\n") == conf.count(f"request_buffers {borne}\n") == 1
     assert "\t\t\tread_body 5m\n" in conf
+
+
+def test_gros_corps_reserve_aux_comptes_connectes():
+    """La question à l'app précède la réception, et rien d'autre n'accepte un gros corps."""
+    conf = f.generer(reg(inst("iaaaa00000001", "a-vichy")))
+    envoi, reste = conf.split("\thandle @envoi {\n")[1].split("\n\thandle {\n")
+    assert envoi.index("uri /envoi-autorise/") < envoi.index("max_size {$COPRONOME_CORPS_MAX_MO")
+    assert "COPRONOME_CORPS_MAX_MO" not in reste
+    assert "\t\tpath " + " ".join(f.CHEMINS_ENVOI) + "\n" in conf
+
+
+def test_pages_d_envoi_completes():
+    """Un nouveau formulaire de fichier doit entrer dans CHEMINS_ENVOI, sinon 413."""
+    racine = Path(__file__).resolve().parent.parent
+    gabarits = {
+        str(p.relative_to(racine))
+        for p in racine.glob("*/templates/**/*.html")
+        if "multipart/form-data" in p.read_text(encoding="utf-8")
+    }
+    assert gabarits == {
+        "documents/templates/documents/deposer.html",
+        "documents/templates/documents/remplacer.html",
+        "incidents/templates/incidents/creer.html",
+    }
+    vraies = [
+        reverse("documents:deposer"),
+        reverse("documents:remplacer", args=[7]).replace("7", "*"),
+        reverse("incidents:creer"),
+    ]
+    assert list(f.CHEMINS_ENVOI) == vraies
+
+
+@pytest.mark.django_db
+def test_envoi_autorise(client, django_user_model):
+    refus = client.get(reverse("envoi_autorise"))
+    assert (refus.status_code, refus["Location"]) == (302, reverse("account_login"))
+    client.force_login(django_user_model.objects.create_user("a@example.org", "a@example.org"))
+    assert client.get(reverse("envoi_autorise")).status_code == 204
 
 
 def test_journal_masque_les_memes_prefixes_que_django():

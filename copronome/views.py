@@ -1,8 +1,8 @@
 import datetime
 
 from django.db import connection
-from django.http import JsonResponse
-from django.shortcuts import render
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
@@ -106,3 +106,13 @@ def sante(request):
     except Exception:
         return JsonResponse({"etat": "base injoignable"}, status=503)
     return JsonResponse({"etat": "ok"})
+
+
+@public
+def envoi_autorise(request):
+    """Question du frontal avant de recevoir un fichier (exploitation/frontal.py) :
+    204 pour un compte connecté, sinon la page de connexion. Le droit de déposer
+    reste vérifié par la vue d'envoi."""
+    if request.user.is_authenticated:
+        return HttpResponse(status=204)
+    return redirect("account_login")

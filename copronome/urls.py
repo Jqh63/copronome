@@ -12,6 +12,7 @@ admin.site.login = secure_admin_login(admin.site.login)
 urlpatterns = [
     path("", views.accueil, name="accueil"),
     path("sante/", views.sante, name="sante"),
+    path("envoi-autorise/", views.envoi_autorise, name="envoi_autorise"),
     path("aide/", views.aide, name="aide"),
     # Ancienne adresse du lexique (liens déjà envoyés) : l'ancre suit la redirection.
     path("mots/", RedirectView.as_view(pattern_name="aide"), name="mots"),
