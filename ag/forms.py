@@ -14,6 +14,19 @@ class AssembleeForm(forms.ModelForm):
         }
 
 
+class ConvocationForm(forms.ModelForm):
+    class Meta:
+        model = AssembleeGenerale
+        fields = [
+            "organisateur",
+            "organisateur_adresse",
+            "organisateur_email",
+            "consultation_pieces",
+            "convocation_envoyee_le",
+        ]
+        widgets = {"convocation_envoyee_le": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
+
+
 class ResolutionForm(forms.ModelForm):
     class Meta:
         model = Resolution
@@ -67,12 +80,16 @@ class ParticipationForm(forms.ModelForm):
 
 
 class VoteForm(forms.Form):
-    """Un choix par participant ; ceux laissés vides prennent `reste`."""
+    """Un choix par participant ; ceux laissés vides prennent `reste`, sauf les
+    votes par correspondance, à recopier un par un du formulaire reçu."""
+
+    EN_SEANCE = [choix for choix in Vote.Sens.choices if choix[0] != Vote.Sens.VIDE]
 
     reste = forms.ChoiceField(
         label="Tous ceux qui ne sont pas renseignés ci-dessous",
-        choices=[("", "À renseigner un par un"), *Vote.Sens.choices],
+        choices=[("", "À renseigner un par un"), *EN_SEANCE],
         required=False,
+        help_text="Sauf les votes par correspondance : recopiez chaque formulaire.",
     )
 
     def __init__(self, *args, participants, tour, amendee, **kwargs):
@@ -90,11 +107,15 @@ class VoteForm(forms.Form):
             precision = (
                 f" — {votant.get_mode_display().lower()}" if votant.mode != Votant.Mode.PRESENT else ""
             )
+            par_correspondance = votant.mode == Votant.Mode.CORRESPONDANCE
             self.fields[f"votant_{votant.pk}"] = forms.ChoiceField(
                 label=f"{votant.nom} ({votant.voix} voix){precision}",
-                choices=Vote.Sens.choices,
+                choices=Vote.Sens.choices if par_correspondance else self.EN_SEANCE,
                 widget=forms.RadioSelect,
                 required=False,
+                help_text="Recopiez la ligne « second vote » de son formulaire."
+                if par_correspondance and tour == 2
+                else "",
             )
 
     def clean(self):
@@ -102,7 +123,9 @@ class VoteForm(forms.Form):
         self.sens = {}
         for votant in self.participants:
             champ = f"votant_{votant.pk}"
-            sens = donnees.get(champ) or donnees.get("reste")
+            sens = donnees.get(champ)
+            if not sens and votant.mode != Votant.Mode.CORRESPONDANCE:
+                sens = donnees.get("reste")
             if sens:
                 self.sens[votant.pk] = sens
             elif champ not in self.errors:

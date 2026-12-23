@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load jours %}
 {% block titre %}Assemblées générales — {{ nom_instance }}{% endblock %}
 {% block contenu %}
 <div class="titre-ligne"><h1>Assemblées générales</h1>{% if peut_ecrire %}<a class="bouton" href="{% url 'ag:creer' %}">+ Préparer une assemblée</a>{% endif %}</div>
@@ -6,7 +7,7 @@
 <ul class="cartes">
 {% for assemblee in assemblees %}
   <li><a class="carte" href="{% url 'ag:detail' assemblee.pk %}"><b>{{ assemblee.titre }}</b>
-    <span class="meta">{% if assemblee.date %}{{ assemblee.date|date:"j F Y" }}{% else %}Date à fixer{% endif %} · {{ assemblee.nombre }} résolution{{ assemblee.nombre|pluralize }}</span></a></li>
+    <span class="meta">{% if assemblee.date %}{{ assemblee.date|jour }}{% else %}Date à fixer{% endif %} · {{ assemblee.nombre }} résolution{{ assemblee.nombre|pluralize }}</span></a></li>
 {% empty %}
   <li class="vide">Aucune assemblée pour l'instant.</li>
 {% endfor %}

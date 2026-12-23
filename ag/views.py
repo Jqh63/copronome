@@ -7,8 +7,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from acces.droits import ECRIRE, LIRE, exige, peut, verifier
+from ag import convocation as regles_convocation
 from ag import seance
-from ag.forms import AssembleeForm, FeuilleForm, ParticipationForm, ResolutionForm, VoteForm
+from ag.forms import AssembleeForm, ConvocationForm, FeuilleForm, ParticipationForm, ResolutionForm, VoteForm
 from ag.models import (
     EXPLICATIONS_MAJORITE,
     AssembleeGenerale,
@@ -197,6 +198,69 @@ def demande(request, pk):
             "demandeur": demandeur,
             "demandeurs": DEMANDEURS,
             "aujourdhui": timezone.localdate(),
+        },
+    )
+
+
+# Convocation
+
+
+@exige(LIRE, "ag")
+def convocation(request, pk):
+    """Convocation à imprimer ou à enregistrer en PDF (décret, art. 9 et 11)."""
+    assemblee = _assemblee(request, pk)
+    resolutions = assemblee.ordre_du_jour()
+    limite = regles_convocation.date_limite_envoi(assemblee.date) if assemblee.date else None
+    envoyee = assemblee.convocation_envoyee_le
+    return render(
+        request,
+        "ag/convocation.html",
+        {
+            "assemblee": assemblee,
+            "resolutions": resolutions,
+            "manques": regles_convocation.manques(assemblee, resolutions),
+            "limite_envoi": limite,
+            "envoi_tardif": bool(limite and envoyee and envoyee > limite),
+            "limite_formulaire": seance.date_limite_formulaire(assemblee.date) if assemblee.date else None,
+            "copropriete": Copropriete.courante(),
+            "aujourdhui": timezone.localdate(),
+            "peut_ecrire": peut(request.user, ECRIRE, "ag", assemblee),
+        },
+    )
+
+
+@exige(ECRIRE, "ag")
+def modifier_convocation(request, pk):
+    assemblee = _assemblee(request, pk, ECRIRE)
+    form = ConvocationForm(request.POST or None, instance=assemblee)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Convocation enregistrée.")
+        return redirect("ag:convocation", pk=pk)
+    return render(
+        request,
+        "ag/modifier_convocation.html",
+        {"form": form, "assemblee": assemblee},
+        status=400 if form.errors else 200,
+    )
+
+
+@exige(LIRE, "ag")
+def formulaire_vote(request, pk):
+    """Formulaire de vote par correspondance, au modèle de l'arrêté du 2 juillet 2020."""
+    assemblee = _assemblee(request, pk)
+    resolutions = assemblee.ordre_du_jour()
+    copropriete = Copropriete.courante()
+    lieu = [copropriete.nom, *copropriete.adresse.splitlines(), copropriete.commune] if copropriete else []
+    return render(
+        request,
+        "ag/formulaire_vote.html",
+        {
+            "adresse_immeuble": ", ".join(ligne.strip() for ligne in lieu if ligne.strip()) or "………………",
+            "assemblee": assemblee,
+            "lignes": regles_convocation.lignes_du_formulaire(resolutions),
+            "manques": regles_convocation.manques(assemblee, resolutions),
+            "limite_formulaire": seance.date_limite_formulaire(assemblee.date) if assemblee.date else None,
         },
     )
 
