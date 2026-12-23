@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titre %}{{ titre }} — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'ag:detail' assemblee.pk %}">← Retour à l'assemblée</a>{% endblock %}
+{% block contenu %}
+<h1>{{ titre }}</h1>
+<p class="explication">{{ assemblee.titre }}. Le projet de résolution est le texte exact qui sera voté : il doit se comprendre seul.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Enregistrer</button></form>
+{% if resolution %}
+<h2>Supprimer</h2>
+<form method="post" action="{% url 'ag:supprimer_resolution' resolution.pk %}">{% csrf_token %}<button type="submit" class="second">Supprimer cette résolution</button></form>
+{% endif %}
+{% endblock %}

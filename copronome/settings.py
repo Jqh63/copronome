@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     "echeances",
     "agenda",
     "eau",
+    "ag",
     "audit",
 ]
 

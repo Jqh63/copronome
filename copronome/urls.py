@@ -23,6 +23,7 @@ urlpatterns = [
     path("echeances/", include("echeances.urls")),
     path("eau/", include("eau.urls")),
     path("agenda/", include("agenda.urls")),
+    path("assemblees/", include("ag.urls")),
     path("journal/", include("audit.urls")),
     path("invitation/", include("acces.urls")),
     path("compte/", include("allauth.urls")),

@@ -42,8 +42,9 @@ DOMAINES = {
 # connexions) ; le filtrer par bâtiment, entrée par entrée, laisserait passer
 # tout type d'objet non classé (F5 de l'audit sécurité, lot 2). L'identité
 # de l'instance vaut pour tous les bâtiments : un président de bâtiment ne la
-# renomme pas (F12 de l'audit sécurité, lot 3).
-DOMAINES_COPRO_ENTIERE = {"audit", "identite"}
+# renomme pas (F12 de l'audit sécurité, lot 3). Une assemblée réunit toute la
+# copropriété : un compte limité à un bâtiment n'en prépare pas l'ordre du jour.
+DOMAINES_COPRO_ENTIERE = {"audit", "identite", "ag"}
 METIER = {"structure", "personnes", "incidents", "documents", "agenda", "echeances", "eau", "ag"}
 
 # Table des droits par rôle : domaine -> actions. Reprend le tableau de l'ADR.

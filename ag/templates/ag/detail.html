@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block titre %}{{ assemblee.titre }} — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'ag:liste' %}">← Retour aux assemblées</a>{% endblock %}
+{% block contenu %}
+<h1>{{ assemblee.titre }}</h1>
+<dl>
+  <dt>Date</dt><dd>{% if assemblee.date %}{{ assemblee.date|date:"l j F Y" }}{% if assemblee.heure %} à {{ assemblee.heure|time:"H:i" }}{% endif %}{% else %}À fixer{% endif %}</dd>
+  {% if assemblee.lieu %}<dt>Lieu</dt><dd>{{ assemblee.lieu }}</dd>{% endif %}
+  {% if assemblee.notes %}<dt>Notes</dt><dd>{{ assemblee.notes|linebreaksbr }}</dd>{% endif %}
+</dl>
+<div class="actions">
+  {% if resolutions %}<a class="bouton" href="{% url 'ag:demande' assemblee.pk %}">Demande à envoyer au syndic</a>{% endif %}
+  {% if peut_ecrire %}<a class="bouton second" href="{% url 'ag:modifier' assemblee.pk %}">Modifier la date ou le lieu</a>{% endif %}
+</div>
+<h2>Résolutions</h2>
+<ol class="resolutions">
+{% for resolution in resolutions %}
+  <li class="bloc" id="resolution-{{ resolution.numero }}">
+    <h3>{{ resolution.numero }}. {{ resolution.titre }}</h3>
+    {% if resolution.condition %}<p class="condition">Votée seulement si la résolution n° {{ resolution.condition.numero }} est rejetée.</p>{% endif %}
+    {% if resolution.a_completer %}<p class="avertissement">Texte à compléter : il reste des « … ».</p>{% endif %}
+    <p>{{ resolution.texte|linebreaksbr }}</p>
+    <p class="meta"><strong>{{ resolution.get_majorite_display }}</strong>{% if resolution.fondement %} — {{ resolution.fondement }}{% endif %}<br>{{ resolution.explication_majorite }}</p>
+    {% if resolution.expose %}<p>{{ resolution.expose|linebreaksbr }}</p>{% endif %}
+    {% if resolution.liste_pieces %}<p>À joindre :</p><ul>{% for piece in resolution.liste_pieces %}<li>{{ piece }}</li>{% endfor %}</ul>{% endif %}
+    {% if peut_ecrire %}
+    <div class="actions">
+      <a class="bouton second" href="{% url 'ag:modifier_resolution' resolution.pk %}">Modifier<span class="lecteur-ecran"> la résolution {{ resolution.numero }}</span></a>
+      {% if not forloop.first %}<form method="post" action="{% url 'ag:deplacer_resolution' resolution.pk %}">{% csrf_token %}<input type="hidden" name="sens" value="monter"><button type="submit" class="second">Monter<span class="lecteur-ecran"> la résolution {{ resolution.numero }}</span></button></form>{% endif %}
+      {% if not forloop.last %}<form method="post" action="{% url 'ag:deplacer_resolution' resolution.pk %}">{% csrf_token %}<input type="hidden" name="sens" value="descendre"><button type="submit" class="second">Descendre<span class="lecteur-ecran"> la résolution {{ resolution.numero }}</span></button></form>{% endif %}
+    </div>
+    {% endif %}
+  </li>
+{% empty %}
+  <li class="vide">Aucune résolution pour l'instant.</li>
+{% endfor %}
+</ol>
+{% if peut_ecrire %}
+<h2>Ajouter une résolution</h2>
+<p class="explication">Partez d'un modèle : la majorité, l'article de loi et les pièces à joindre sont déjà remplis. Vérifiez aussi le règlement de copropriété, qui peut exiger davantage.</p>
+<ul class="liste-courte">
+{% for type in types %}
+  <li><a href="{% url 'ag:ajouter_resolution' assemblee.pk %}?modele={{ type.code|urlencode }}">{{ type.titre }}</a></li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

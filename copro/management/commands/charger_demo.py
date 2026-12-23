@@ -8,8 +8,9 @@ mails en example.org, téléphones en 00 00 00 00 (motifs autorisés par
 .gitleaks.toml).
 
 `--activite` ajoute échéances, incidents, rendez-vous et relevés d'eau
-datés autour du jour du chargement. Refuse si la base contient déjà des lots : ne mélange
-jamais démo et données réelles.
+datés autour du jour du chargement, et une assemblée générale en préparation.
+Refuse si la base contient déjà des lots : ne mélange jamais démo et données
+réelles.
 """
 
 import datetime
@@ -18,6 +19,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from ag.models import AssembleeGenerale, Resolution, ajouter
+from ag.resolutions_types import PAR_CODE
 from agenda.models import Evenement as RendezVous
 from copro.models import (
     Batiment,
@@ -312,6 +315,7 @@ class Command(BaseCommand):
                     journaliser(incident, type, None)
 
         self._eau(jours)
+        self._assemblee(jours)
 
         maintenant = timezone.localtime().replace(minute=0, second=0, microsecond=0)
         for titre, dans, heure, lieu, batiment in (
@@ -327,6 +331,36 @@ class Command(BaseCommand):
                 lieu=lieu,
                 batiment=batiment,
             )
+
+    def _assemblee(self, jours):
+        """Une assemblée en préparation, avec une résolution de repli."""
+        assemblee = AssembleeGenerale.objects.create(
+            titre="Assemblée générale annuelle (démo)",
+            date=jours(160),
+            heure=datetime.time(18, 0),
+            lieu="Salle municipale",
+        )
+        designation = None
+        for code, remplacements, repli in (
+            ("approbation-comptes", ("1er janvier", "31 décembre"), False),
+            (
+                "designation-syndic",
+                ("Copropriétaire 03 Exemple", "un an", "lendemain de l'assemblée"),
+                False,
+            ),
+            ("designation-syndic", ("Syndic Démo SARL", "un an", "lendemain de l'assemblée"), True),
+        ):
+            valeurs = PAR_CODE[code].initial()
+            for valeur in remplacements:
+                valeurs["texte"] = valeurs["texte"].replace("…", valeur, 1)
+            resolution = Resolution(
+                assemblee=assemblee, si_rejet_de=designation if repli else None, **valeurs
+            )
+            if repli:
+                resolution.titre = "Repli : renouvellement du syndic en place"
+            ajouter(resolution)
+            if code == "designation-syndic" and not repli:
+                designation = resolution
 
     def _eau(self, jours):
         """Compteurs du bâtiment A et de l'arrosage, deux tournées du CS à un

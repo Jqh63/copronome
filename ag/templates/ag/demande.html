@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titre %}Demande d'inscription à l'ordre du jour — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'ag:detail' assemblee.pk %}">← Retour à l'assemblée</a>{% endblock %}
+{% block contenu %}
+<div class="sans-impression">
+  <p class="explication">Imprimez cette page, ou enregistrez-la en PDF depuis le menu d'impression du navigateur. Signez-la et joignez les pièces.</p>
+  <p class="explication">Envoyez-la au syndic par <strong>lettre recommandée électronique</strong> : c'est la voie prévue par le décret du 17 mars 1967 (art. 64), qui ne garde le recommandé papier que pour les copropriétaires qui l'ont demandé (art. 64-1). Ne tardez pas : une demande reçue trop tard passe à l'assemblée suivante (art. 10).</p>
+  {% if a_completer %}<p class="avertissement">Pas encore prête : il reste des « … » à remplacer dans {% for r in a_completer %}la résolution n° {{ r.numero }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  {% if not resolutions %}<p class="avertissement">Aucune résolution : la demande serait vide.</p>{% endif %}
+  <p>Demande faite par :</p>
+  <div class="actions">
+    {% for code, libelle in demandeurs.items %}<a class="bouton{% if code != demandeur %} second{% endif %}" href="?demandeur={{ code }}"{% if code == demandeur %} aria-current="true"{% endif %}>{{ libelle }}</a>{% endfor %}
+  </div>
+</div>
+<article class="courrier">
+  <p>{% if demandeur == "cs" %}Le conseil syndical{% else %}De la part de : ………………………………{% endif %}<br>
+  {{ copropriete.nom|default:nom_instance }}{% if copropriete.adresse %}<br>{{ copropriete.adresse|linebreaksbr }}{% endif %}{% if copropriete.commune %}<br>{{ copropriete.commune }}{% endif %}{% if copropriete.immatriculation %}<br>Immatriculation : {{ copropriete.immatriculation }}{% endif %}</p>
+  <p>À l'attention du syndic</p>
+  <p>Le {{ aujourdhui|date:"j F Y" }}</p>
+  <h1>Demande d'inscription de questions à l'ordre du jour</h1>
+  <p>Madame, Monsieur,</p>
+  <p>En application de l'article 10 du décret n° 67-223 du 17 mars 1967, {% if demandeur == "cs" %}le conseil syndical vous notifie{% else %}nous vous notifions{% endif %} les questions ci-dessous, avec leurs projets de résolution, et demande{% if demandeur != "cs" %}ons{% endif %} leur inscription à l'ordre du jour de la prochaine assemblée générale{% if assemblee.date %}, prévue le {{ assemblee.date|date:"j F Y" }}{% endif %}.</p>
+  <p>Merci de les inscrire dans l'ordre indiqué, et de joindre à la convocation les pièces listées.</p>
+  {% for resolution in resolutions %}
+  <section class="question">
+    <h2>Question n° {{ resolution.numero }} : {{ resolution.titre }}</h2>
+    {% if resolution.condition %}<p><strong>À soumettre au vote seulement si la question n° {{ resolution.condition.numero }} n'est pas adoptée.</strong></p>{% endif %}
+    {% if resolution.expose %}<p>{{ resolution.expose|linebreaksbr }}</p>{% endif %}
+    <p><strong>{% if resolution.majorite == "sans_vote" %}Point d'information{% else %}Projet de résolution{% endif %} :</strong> {{ resolution.texte|linebreaksbr }}</p>
+    <p>{{ resolution.get_majorite_display }}{% if resolution.fondement %} — {{ resolution.fondement }}{% endif %}</p>
+    {% if resolution.liste_pieces %}<p>Pièces jointes :</p><ul>{% for piece in resolution.liste_pieces %}<li>{{ piece }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  {% endfor %}
+  <p>Veuillez agréer, Madame, Monsieur, nos salutations distinguées.</p>
+  <p class="signature">{% if demandeur == "cs" %}Pour le conseil syndical, son président{% else %}Nom, lots et signature de chaque demandeur{% endif %}</p>
+</article>
+{% endblock %}

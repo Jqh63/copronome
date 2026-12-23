@@ -258,3 +258,18 @@ h2[id], dt[id] { scroll-margin-top: 1rem; }
 
 /* Photo jointe à un problème : pleine largeur, jamais plus haute que l'écran */
 .photo-probleme img { display: block; max-width: 100%; max-height: 70vh; height: auto; border: 1px solid var(--bord); border-radius: var(--rayon); }
+
+/* Assemblées générales : ordre du jour et courrier imprimable */
+.resolutions { list-style: none; padding: 0; display: grid; gap: 1.25rem; }
+.resolutions h3 { margin-top: 0.75rem; }
+.resolutions form { margin: 0; }
+.condition { padding: 0.5rem 0.75rem; background: var(--info-fond); color: var(--info); border-left: 4px solid var(--info-bord); border-radius: 6px; font-weight: 600; }
+.lecteur-ecran { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.courrier { margin-top: 1.5rem; padding: 1.5rem; background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); }
+.courrier h1 { font-size: 1.4rem; }
+.courrier .signature { margin-top: 2rem; min-height: 6rem; }
+@media print {
+  .sans-impression { display: none; }
+  .courrier { margin: 0; padding: 0; border: 0; }
+  .courrier .question { break-inside: avoid; }
+}
