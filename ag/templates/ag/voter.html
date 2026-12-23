@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titre %}Vote — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'ag:detail' resolution.assemblee_id %}">← Retour à l'assemblée</a>{% endblock %}
+{% block contenu %}
+<h1>{% if tour == 2 %}Second vote{% else %}Vote{% endif %} : {{ resolution.titre }}</h1>
+<p class="bloc">{{ resolution.texte|linebreaksbr }}</p>
+<p class="explication"><strong>{{ majorite }}.</strong> {{ explication }}</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="tour" value="{{ tour }}">
+  {{ form.non_field_errors }}
+  {% for champ in form %}{% include "incidents/champ.html" %}{% endfor %}
+  <button type="submit">Enregistrer le vote</button>
+</form>
+{% endblock %}

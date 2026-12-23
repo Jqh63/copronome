@@ -31,6 +31,10 @@ class Action(models.TextChoices):
     COPROPRIETE_MODIFIEE = "copropriete_modifiee", "Identité de la copropriété modifiée"
     LIEN_ICAL_CREE = "lien_ical_cree", "Lien iCal créé"
     LIEN_ICAL_REVOQUE = "lien_ical_revoque", "Lien iCal révoqué"
+    AG_FEUILLE_OUVERTE = "ag_feuille_ouverte", "Feuille de présence d'AG ouverte"
+    AG_PRESENCE = "ag_presence", "Participation à une AG modifiée"
+    AG_VOTE = "ag_vote", "Vote d'AG enregistré"
+    AG_VOTE_EFFACE = "ag_vote_efface", "Vote d'AG effacé"
 
 
 class JournalAuditQuerySet(models.QuerySet):

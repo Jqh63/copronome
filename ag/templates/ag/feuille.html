@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titre %}Feuille de présence — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'ag:detail' assemblee.pk %}">← Retour à l'assemblée</a>{% endblock %}
+{% block contenu %}
+<h1>Feuille de présence</h1>
+<p class="explication">{{ assemblee.titre }}. Les copropriétaires d'un même lot (indivision, usufruit) forment une seule ligne : une seule personne vote pour eux.</p>
+{% if votants %}
+<p><strong>{{ participants|length }} sur {{ votants|length }}</strong> copropriétaires participent, soit <strong>{{ voix_participants }} voix sur {{ voix_total }}</strong>.</p>
+<p class="explication sans-impression">Le syndic, ses proches et ses employés ne peuvent ni recevoir de pouvoir ni présider l'assemblée (loi du 10 juillet 1965, art. 22).</p>
+<table>
+  <thead><tr><th>Copropriétaire</th><th>Voix</th><th>Participation</th><th>Lots</th><th>Signature</th></tr></thead>
+  <tbody>
+  {% for votant in votants %}
+    <tr>
+      <td>{% if peut_ecrire %}<a href="{% url 'ag:participation' votant.pk %}">{{ votant.nom }}</a>{% else %}{{ votant.nom }}{% endif %}{% if votant.adresse %}<br>{{ votant.adresse|linebreaksbr }}{% endif %}{% if votant.representant_commun %}<br>Représentant : {{ votant.representant_commun }}{% endif %}</td>
+      <td>{{ votant.voix }}</td>
+      <td>{{ votant.get_mode_display }}{% if votant.nom_du_mandataire %} à {{ votant.nom_du_mandataire }}{% endif %}{% if votant.pouvoir_attribue_par %}, attribué par {{ votant.pouvoir_attribue_par }}{% endif %}{% if votant.formulaire_recu_le %}, reçu le {{ votant.formulaire_recu_le|date:"d/m/Y" }}{% endif %}</td>
+      <td>{{ votant.lots }}</td>
+      <td></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if peut_ecrire and refaisable %}
+<div class="sans-impression">
+  <h2>{% if votants %}Refaire la feuille{% else %}Préparer la feuille{% endif %}</h2>
+  <p class="explication">{% if votants %}À faire si un lot a été vendu ou si des tantièmes ont été corrigés. Les participations déjà notées seront perdues.{% else %}La liste des copropriétaires et leurs voix viennent des lots, à la date de l'assemblée.{% endif %}</p>
+  <form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit"{% if votants %} class="second"{% endif %}>{% if votants %}Refaire la feuille{% else %}Préparer la feuille{% endif %}</button></form>
+</div>
+{% elif not votants %}<p class="vide">La feuille n'est pas encore prête.</p>{% endif %}
+{% endblock %}

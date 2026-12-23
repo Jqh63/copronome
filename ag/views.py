@@ -7,8 +7,17 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from acces.droits import ECRIRE, LIRE, exige, peut, verifier
-from ag.forms import AssembleeForm, ResolutionForm
-from ag.models import AssembleeGenerale, Resolution, ajouter, deplacer
+from ag import seance
+from ag.forms import AssembleeForm, FeuilleForm, ParticipationForm, ResolutionForm, VoteForm
+from ag.models import (
+    EXPLICATIONS_MAJORITE,
+    AssembleeGenerale,
+    Majorite,
+    Resolution,
+    Votant,
+    ajouter,
+    deplacer,
+)
 from ag.resolutions_types import PAR_CODE, RESOLUTIONS_TYPES
 from copro.models import Copropriete
 
@@ -42,12 +51,21 @@ def liste(request):
 @exige(LIRE, "ag")
 def detail(request, pk):
     assemblee = _assemblee(request, pk)
+    resolutions = assemblee.ordre_du_jour()
+    feuille_prete = assemblee.votants.exists()
+    for resolution in resolutions:
+        resolution.tours = seance.resultats(resolution)
+        issue = seance.issue(resolution)
+        resolution.issue = issue
+        resolution.libelle_issue = seance.LIBELLES_ISSUE[issue]
+        resolution.votable = feuille_prete and issue in (seance.Issue.A_VOTER, seance.Issue.SECOND_VOTE)
     return render(
         request,
         "ag/detail.html",
         {
             "assemblee": assemblee,
-            "resolutions": assemblee.ordre_du_jour(),
+            "resolutions": resolutions,
+            "feuille_prete": feuille_prete,
             "types": RESOLUTIONS_TYPES,
             "peut_ecrire": peut(request.user, ECRIRE, "ag", assemblee),
         },
@@ -59,6 +77,8 @@ def _formulaire_assemblee(request, assemblee, titre):
     if request.method == "POST" and form.is_valid():
         assemblee = form.save()
         messages.success(request, f"« {assemblee.titre} » enregistrée.")
+        if "date" in form.changed_data and assemblee.votants.exists():
+            messages.warning(request, "La date a changé : refaites la feuille de présence.")
         return redirect("ag:detail", pk=assemblee.pk)
     return render(
         request,
@@ -104,6 +124,9 @@ def ajouter_resolution(request, pk):
 @exige(ECRIRE, "ag")
 def modifier_resolution(request, pk):
     resolution = _resolution(request, pk)
+    if resolution.votes.exists():
+        messages.error(request, "Cette résolution est votée : son texte ne change plus.")
+        return redirect("ag:detail", pk=resolution.assemblee_id)
     form = ResolutionForm(request.POST or None, instance=resolution)
     if request.method == "POST" and form.is_valid():
         form.save()
@@ -145,7 +168,9 @@ def supprimer_resolution(request, pk):
     except ProtectedError:
         messages.error(
             request,
-            "Une autre résolution sert de repli à celle-ci : modifiez ou supprimez d'abord le repli.",
+            "Cette résolution est votée."
+            if resolution.votes.exists()
+            else "Une autre résolution sert de repli à celle-ci : modifiez ou supprimez d'abord le repli.",
         )
     else:
         messages.success(request, f"Résolution « {resolution.titre} » supprimée.")
@@ -174,3 +199,128 @@ def demande(request, pk):
             "aujourdhui": timezone.localdate(),
         },
     )
+
+
+# Séance
+
+
+def _refus(request, erreur):
+    for texte in erreur.messages:
+        messages.error(request, texte)
+
+
+@exige(LIRE, "ag")
+def feuille(request, pk):
+    assemblee = _assemblee(request, pk)
+    peut_ecrire = peut(request.user, ECRIRE, "ag", assemblee)
+    if request.method == "POST":
+        verifier(request.user, ECRIRE, "ag", assemblee)
+        form = FeuilleForm(request.POST)
+        if form.is_valid():
+            try:
+                seance.ouvrir_feuille(assemblee, form.cleaned_data["cle"], request.user)
+            except ValidationError as erreur:
+                _refus(request, erreur)
+            else:
+                messages.success(request, "Feuille de présence prête.")
+        return redirect("ag:feuille", pk=pk)
+    votants = list(assemblee.votants.select_related("mandataire"))
+    participants = [v for v in votants if v.participe]
+    return render(
+        request,
+        "ag/feuille.html",
+        {
+            "assemblee": assemblee,
+            "votants": votants,
+            "voix_total": sum(v.voix for v in votants),
+            "participants": participants,
+            "voix_participants": sum(v.voix for v in participants),
+            "form": FeuilleForm(initial={"cle": assemblee.cle_voix_id}),
+            "refaisable": not Resolution.objects.filter(assemblee=assemblee, votes__isnull=False).exists(),
+            "peut_ecrire": peut_ecrire,
+        },
+    )
+
+
+@exige(ECRIRE, "ag")
+def participation(request, pk):
+    votant = get_object_or_404(Votant.objects.select_related("assemblee"), pk=pk)
+    verifier(request.user, ECRIRE, "ag", votant.assemblee)
+    form = ParticipationForm(request.POST or None, instance=votant)
+    if request.method == "POST" and form.is_valid():
+        try:
+            seance.noter_participation(form.save(commit=False), request.user)
+        except ValidationError as erreur:
+            form.add_error(None, erreur)
+        else:
+            messages.success(request, f"{votant.nom} : {votant.get_mode_display().lower()}.")
+            return redirect("ag:feuille", pk=votant.assemblee_id)
+    return render(
+        request,
+        "ag/participation.html",
+        {"form": form, "votant": votant, "assemblee": votant.assemblee},
+        status=400 if form.errors else 200,
+    )
+
+
+@exige(ECRIRE, "ag")
+def voter(request, pk):
+    resolution = _resolution(request, pk)
+    tour = seance.tour_a_voter(resolution)
+    participants = [v for v in resolution.assemblee.votants.all() if v.participe]
+    if tour is None or not participants:
+        messages.error(
+            request,
+            "Remplissez d'abord la feuille de présence."
+            if tour
+            else "Cette résolution n'est pas à voter maintenant.",
+        )
+        return redirect("ag:detail", pk=resolution.assemblee_id)
+    form = VoteForm(request.POST or None, participants=participants, tour=tour, amendee=resolution.amendee)
+    if request.method == "POST" and form.is_valid():
+        # Une page restée ouverte ne doit pas saisir le second vote à la place du premier.
+        if request.POST.get("tour") != str(tour):
+            messages.error(request, "Ce vote est déjà enregistré.")
+            return redirect("ag:detail", pk=resolution.assemblee_id)
+        try:
+            resultat = seance.enregistrer_vote(
+                resolution, form.sens, request.user, amendee=form.cleaned_data.get("amendee", False)
+            )
+        except ValidationError as erreur:
+            _refus(request, erreur)
+        else:
+            if resultat.adoptee:
+                messages.success(request, f"« {resolution.titre} » : adoptée.")
+            elif resultat.second_vote:
+                messages.warning(
+                    request, f"« {resolution.titre} » : pas adoptée, second vote à faire maintenant."
+                )
+            else:
+                messages.warning(request, f"« {resolution.titre} » : rejetée.")
+        return redirect("ag:detail", pk=resolution.assemblee_id)
+    majorite = resolution.majorite if tour == 1 else seance.resultats(resolution)[-1].second_vote
+    return render(
+        request,
+        "ag/voter.html",
+        {
+            "form": form,
+            "resolution": resolution,
+            "tour": tour,
+            "majorite": Majorite(majorite).label,
+            "explication": EXPLICATIONS_MAJORITE[majorite],
+        },
+        status=400 if form.errors else 200,
+    )
+
+
+@exige(ECRIRE, "ag")
+@require_POST
+def effacer_vote(request, pk):
+    resolution = _resolution(request, pk)
+    try:
+        seance.effacer_vote(resolution, request.user)
+    except ValidationError as erreur:
+        _refus(request, erreur)
+    else:
+        messages.success(request, "Dernier vote effacé.")
+    return redirect("ag:detail", pk=resolution.assemblee_id)

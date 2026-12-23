@@ -1,6 +1,7 @@
 from django import forms
 
-from ag.models import AssembleeGenerale, Majorite, Resolution
+from ag.models import AssembleeGenerale, Majorite, Resolution, Votant, Vote
+from copro.models import CleRepartition
 
 
 class AssembleeForm(forms.ModelForm):
@@ -26,3 +27,84 @@ class ResolutionForm(forms.ModelForm):
             candidates = candidates.filter(rang__lt=self.instance.rang)
         self.fields["si_rejet_de"].queryset = candidates
         self.fields["si_rejet_de"].empty_label = "Toujours soumise au vote"
+
+
+class FeuilleForm(forms.Form):
+    cle = forms.ModelChoiceField(
+        CleRepartition.objects.all(),
+        label="Clé qui donne les voix",
+        empty_label=None,
+        help_text="La clé des parties communes générales, celle du règlement de copropriété",
+    )
+
+
+class ParticipationForm(forms.ModelForm):
+    """Les règles (plafond de pouvoirs, délais) sont dans `seance`."""
+
+    class Meta:
+        model = Votant
+        fields = [
+            "mode",
+            "representant_commun",
+            "mandataire",
+            "mandataire_externe",
+            "pouvoir_attribue_par",
+            "formulaire_recu_le",
+        ]
+        widgets = {
+            "mode": forms.RadioSelect,
+            "formulaire_recu_le": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["mandataire"].queryset = self.instance.assemblee.votants.filter(
+            mode__in=(Votant.Mode.PRESENT, Votant.Mode.DISTANCE)
+        ).exclude(pk=self.instance.pk)
+        self.fields["mandataire"].empty_label = "Aucun"
+        if not self.instance.cotitulaires:
+            del self.fields["representant_commun"]
+
+
+class VoteForm(forms.Form):
+    """Un choix par participant ; ceux laissés vides prennent `reste`."""
+
+    reste = forms.ChoiceField(
+        label="Tous ceux qui ne sont pas renseignés ci-dessous",
+        choices=[("", "À renseigner un par un"), *Vote.Sens.choices],
+        required=False,
+    )
+
+    def __init__(self, *args, participants, tour, amendee, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.participants = participants
+        if tour == 1:
+            self.fields["amendee"] = forms.BooleanField(
+                label="Le texte a été modifié en séance",
+                required=False,
+                initial=amendee,
+                help_text="Les votes « pour » reçus par correspondance ne comptent alors plus "
+                "(loi du 10 juillet 1965, art. 17-1 A).",
+            )
+        for votant in participants:
+            precision = (
+                f" — {votant.get_mode_display().lower()}" if votant.mode != Votant.Mode.PRESENT else ""
+            )
+            self.fields[f"votant_{votant.pk}"] = forms.ChoiceField(
+                label=f"{votant.nom} ({votant.voix} voix){precision}",
+                choices=Vote.Sens.choices,
+                widget=forms.RadioSelect,
+                required=False,
+            )
+
+    def clean(self):
+        donnees = super().clean()
+        self.sens = {}
+        for votant in self.participants:
+            champ = f"votant_{votant.pk}"
+            sens = donnees.get(champ) or donnees.get("reste")
+            if sens:
+                self.sens[votant.pk] = sens
+            elif champ not in self.errors:
+                self.add_error(champ, "Vote manquant.")
+        return donnees
