@@ -7,6 +7,7 @@ documents à macros (VBA, feuilles de macros, ActiveX, Basic ou scripts
 OpenDocument), cherchées par chemin et dans les descripteurs d'Office.
 """
 
+import re
 import zipfile
 
 from django.core.exceptions import ValidationError
@@ -40,16 +41,49 @@ _MACRO_ODF = ("basic/", "scripts/")
 _MACRO_DESCRIPTEURS = ("[Content_Types].xml", "word/_rels/document.xml.rels", "xl/_rels/workbook.xml.rels")
 _MACRO_MARQUES = (b"vbaproject", b"macroenabled", b"macrosheet", b"activex")
 _DESCRIPTEUR_MAX = 1_000_000
-# ODF : un événement (`event-listener`, préfixe libre) ou un lien
+# ODF : un événement (`event-listener`, avec ou sans préfixe) ou un lien
 # `vnd.sun.star.script:` appelle un script déjà installé chez le lecteur, sans
 # macro embarquée. Cherchés dans tout `.xml` de l'archive, objets embarqués
 # compris, en flux et sous un budget global de décompression.
-_ODF_MARQUES = (b":event-listener", b"vnd.sun.star.script:", b'"macro:', b"'macro:")
+_ODF_MARQUES = (b":event-listener", b"<event-listener", b"vnd.sun.star.script:", b'"macro:', b"'macro:")
 _ODF_XML_BUDGET = 256 * 1024 * 1024
 _ODF_BLOC = 64 * 1024
 _MIMETYPE_MAX = 100  # « application/vnd.oasis.opendocument.spreadsheet » : 46 octets
 
+# Une recherche d'octets ne vaut que sur un XML lu tel qu'il est écrit : encodage
+# compatible ASCII, références de caractères décodées, aucune entité déclarée.
+_XML_ENCODAGE = re.compile(rb"""^(?:\xef\xbb\xbf)?\s*<\?xml[^>]*?\sencoding\s*=\s*["']([^"']*)""")
+_XML_ENCODAGES = {b"utf-8", b"utf8", b"us-ascii", b"ascii", b"iso-8859-1", b"windows-1252"}
+_XML_AUTRES_DEBUTS = (b"\xff\xfe", b"\xfe\xff", b"\x4c\x6f\xa7\x94")  # UTF-16, UTF-32, EBCDIC
+_XML_REFERENCE = re.compile(rb"&#(?:x([0-9a-f]{1,8})|([0-9]{1,8}));")
+_XML_REFERENCE_LONGUE = re.compile(rb"&#x?[0-9a-f]{9}")
+_XML_REFERENCE_MAX = len(b"&#x00000000;")
+
 REFUS = "Type de fichier non accepté (PDF, PNG, JPEG, Word, Excel ou OpenDocument)."
+
+
+def _encodage_illisible(debut):
+    """Vrai si ce début de XML n'est pas dans un encodage compatible ASCII."""
+    if debut.startswith(_XML_AUTRES_DEBUTS) or b"\x00" in debut[:4]:
+        return True
+    declare = _XML_ENCODAGE.match(debut.lower())
+    return bool(declare) and declare.group(1) not in _XML_ENCODAGES
+
+
+def _decoder_reference(trouvee):
+    hexa, decimal = trouvee.groups()
+    code = int(hexa, 16) if hexa else int(decimal)
+    return bytes([code]).lower() if code < 128 else trouvee.group()
+
+
+def _porte_une_marque(xml, marques):
+    """Cherche les marques dans un morceau de XML en minuscules, références de
+    caractères décodées. Entité déclarée ou référence démesurée : refusé par
+    prudence, aucun logiciel de bureautique n'en écrit."""
+    if b"<!entity" in xml or _XML_REFERENCE_LONGUE.search(xml):
+        return True
+    decode = _XML_REFERENCE.sub(_decoder_reference, xml)
+    return any(marque in decode for marque in marques)
 
 
 def _porte_des_macros(archive, noms):
@@ -69,16 +103,17 @@ def _porte_des_macros(archive, noms):
             contenu = entree.read(_DESCRIPTEUR_MAX + 1)
         if len(contenu) > _DESCRIPTEUR_MAX:  # illisible en entier : refusé par prudence
             return True
-        if any(marque in contenu.lower() for marque in _MACRO_MARQUES):
+        if _encodage_illisible(contenu) or _porte_une_marque(contenu.lower(), _MACRO_MARQUES):
             return True
     return False
 
 
 def _odf_appelle_un_script(archive, noms):
-    """Vrai si un XML de l'archive porte un appel de script, n'est pas en
-    UTF-8/ASCII (une recherche d'octets n'y verrait rien) ou dépasse le budget."""
+    """Vrai si un XML de l'archive porte un appel de script, n'est pas
+    dans un encodage compatible ASCII ou dépasse le budget."""
     reste = _ODF_XML_BUDGET
-    recouvrement = max(len(m) for m in _ODF_MARQUES) - 1
+    # Une marque peut être écrite entièrement en références de caractères.
+    recouvrement = max(len(m) for m in _ODF_MARQUES) * _XML_REFERENCE_MAX - 1
     for nom in noms:
         if not nom.lower().endswith(".xml"):
             continue
@@ -89,11 +124,11 @@ def _odf_appelle_un_script(archive, noms):
                 reste -= len(bloc)
                 if reste < 0:  # illisible en entier : refusé par prudence
                     return True
-                if debut and (bloc.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in bloc[:4]):
+                if debut and _encodage_illisible(bloc):
                     return True
                 debut = False
                 fenetre = (precedent + bloc).lower()
-                if any(marque in fenetre for marque in _ODF_MARQUES):
+                if _porte_une_marque(fenetre, _ODF_MARQUES):
                     return True
                 precedent = fenetre[-recouvrement:]
     return False

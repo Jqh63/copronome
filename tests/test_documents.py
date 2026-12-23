@@ -154,6 +154,61 @@ def test_odf_sans_script_accepte():
     assert detecter_type(io.BytesIO(contenu)) == "application/vnd.oasis.opendocument.text"
 
 
+def _office(descripteur):
+    return _zip({"[Content_Types].xml": descripteur, "word/document.xml": "<w:document/>"})
+
+
+def _odf(contenu):
+    return _zip({"content.xml": contenu}, premiere=("mimetype", "application/vnd.oasis.opendocument.text"))
+
+
+MARQUE_OFFICE = '<Types><Default ContentType="application/vnd.ms-office.vbaProject"/></Types>'
+LIEN_EN_REFERENCES = "".join(f"&#x{ord(c):08x};" for c in "vnd.sun.star.script:")
+
+
+@pytest.mark.parametrize(
+    "contenu",
+    [
+        # Descripteur Office qui n'est pas compatible ASCII, avec ou sans BOM.
+        _office(MARQUE_OFFICE.encode("utf-16")),
+        _office(MARQUE_OFFICE.encode("utf-16-le")),
+        # Encodage déclaré hors liste.
+        _office('<?xml version="1.0" encoding="UTF-7"?><Types/>'),
+        _odf("<?xml version='1.0' encoding='UTF-7'?><office/>"),
+        _odf('<?xml version="1.0" encoding="IBM037"?><office/>'.encode("cp037")),
+        # Références de caractères, décimales et hexadécimales.
+        _office(MARQUE_OFFICE.replace("P", "&#80;")),
+        _office(MARQUE_OFFICE.replace("P", "&#x50;")),
+        _office(MARQUE_OFFICE.replace("P", "&#0000000000080;")),
+        _odf('<a xlink:href="macro&#58;///Standard.M.x"/>'),
+        # Marque entièrement en références, à cheval sur deux blocs lus.
+        _odf("<a>" + "x" * 65_400 + '</a><a b="' + LIEN_EN_REFERENCES + '"/>'),
+        # Entité déclarée dans le document.
+        _odf('<!DOCTYPE a [<!ENTITY e "macro">]><a xlink:href="&e;:///Standard.M.x"/>'),
+        # Événement sans préfixe d'espace de noms.
+        _odf('<event-listener xmlns="urn:oasis:names:tc:opendocument:xmlns:script:1.0"/>'),
+    ],
+)
+def test_macros_cherchees_quelle_que_soit_l_ecriture_du_xml(contenu):
+    with pytest.raises(ValidationError):
+        detecter_type(io.BytesIO(contenu))
+
+
+@pytest.mark.parametrize(
+    "contenu",
+    [
+        _office('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<Types/>'),
+        _office("\ufeff<?xml version='1.0' encoding='utf-8'?><Types/>"),
+        _odf(
+            '<?xml version="1.0" encoding="UTF-8"?><p a="l&#39;eau&#10;">&#233;t&#xe9; &#128167; &amp;#80;</p>'
+        ),
+    ],
+)
+def test_xml_ordinaire_accepte(contenu):
+    """Contrôle positif : déclaration, BOM UTF-8 et références courantes passent."""
+    assert detecter_type(io.BytesIO(contenu)).startswith("application/vnd.")
+
+
 def _deposer(client, contenu, nom="devis.pdf", **champs):
     donnees = {"titre": "Devis toiture", "categorie": Categorie.DEVIS, "visibilite": Visibilite.CS}
     donnees.update(champs)
