@@ -7,16 +7,16 @@
 {% if votants %}
 <p><strong>{{ participants|length }} sur {{ votants|length }}</strong> copropriétaires participent, soit <strong>{{ voix_participants }} voix sur {{ voix_total }}</strong>.</p>
 <p class="explication sans-impression">Le syndic, ses proches et ses employés ne peuvent ni recevoir de pouvoir ni présider l'assemblée (loi du 10 juillet 1965, art. 22).</p>
-<table>
+<table class="empilable">
   <thead><tr><th>Copropriétaire</th><th>Voix</th><th>Participation</th><th>Lots</th><th>Signature</th></tr></thead>
   <tbody>
   {% for votant in votants %}
     <tr>
       <td>{% if peut_ecrire %}<a href="{% url 'ag:participation' votant.pk %}">{{ votant.nom }}</a>{% else %}{{ votant.nom }}{% endif %}{% if votant.adresse %}<br>{{ votant.adresse|linebreaksbr }}{% endif %}{% if votant.representant_commun %}<br>Représentant : {{ votant.representant_commun }}{% endif %}</td>
-      <td>{{ votant.voix }}</td>
-      <td>{{ votant.get_mode_display }}{% if votant.nom_du_mandataire %} à {{ votant.nom_du_mandataire }}{% endif %}{% if votant.pouvoir_attribue_par %}, attribué par {{ votant.pouvoir_attribue_par }}{% endif %}{% if votant.formulaire_recu_le %}, reçu le {{ votant.formulaire_recu_le|date:"d/m/Y" }}{% endif %}</td>
-      <td>{{ votant.lots }}</td>
-      <td></td>
+      <td data-titre="Voix">{{ votant.voix }}</td>
+      <td data-titre="Participation">{{ votant.get_mode_display }}{% if votant.nom_du_mandataire %} à {{ votant.nom_du_mandataire }}{% endif %}{% if votant.pouvoir_attribue_par %}, attribué par {{ votant.pouvoir_attribue_par }}{% endif %}{% if votant.formulaire_recu_le %}, reçu le {{ votant.formulaire_recu_le|date:"d/m/Y" }}{% endif %}</td>
+      <td data-titre="Lots">{{ votant.lots }}</td>
+      <td class="emargement"></td>
     </tr>
   {% endfor %}
   </tbody>

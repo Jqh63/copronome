@@ -168,7 +168,10 @@ class Resultat:
 
 def _compte(vote, resolution):
     """Faux si le votant est assimilé à un défaillant : « pour » par
-    correspondance sur un texte modifié en séance (loi, art. 17-1 A)."""
+    correspondance sur un texte modifié en séance (loi, art. 17-1 A), ou s'il
+    n'a rien coché pour cette question."""
+    if vote.sens == Vote.Sens.VIDE:
+        return False
     return not (resolution.amendee and vote.par_correspondance and vote.sens == Vote.Sens.POUR)
 
 
@@ -263,6 +266,11 @@ def enregistrer_vote(resolution, sens_par_votant, acteur, amendee=False):
         raise ValidationError("Personne n'est noté présent, représenté ou votant par correspondance.")
     if set(sens_par_votant) != set(participants):
         raise ValidationError("La feuille de présence a changé : vérifiez les votes puis recommencez.")
+    if any(
+        sens == Vote.Sens.VIDE and participants[pk].mode != Votant.Mode.CORRESPONDANCE
+        for pk, sens in sens_par_votant.items()
+    ):
+        raise ValidationError("« Rien de coché » ne vaut que pour un vote par correspondance.")
     if tour == 1 and resolution.amendee != amendee:
         resolution.amendee = amendee
         resolution.save(update_fields=["amendee"])

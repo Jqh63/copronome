@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block titre %}Préparer la convocation — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'ag:convocation' assemblee.pk %}">← Retour à la convocation</a>{% endblock %}
+{% block contenu %}
+<h1>Préparer la convocation</h1>
+<p class="explication">{{ assemblee.titre }}. Ces informations figurent sur la convocation et sur le formulaire de vote par correspondance.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Enregistrer</button></form>
+{% endblock %}

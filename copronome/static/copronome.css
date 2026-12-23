@@ -268,8 +268,29 @@ h2[id], dt[id] { scroll-margin-top: 1rem; }
 .courrier { margin-top: 1.5rem; padding: 1.5rem; background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); }
 .courrier h1 { font-size: 1.4rem; }
 .courrier .signature { margin-top: 2rem; min-height: 6rem; }
+.courrier { overflow-wrap: anywhere; } /* pointillés à remplir : pas de débordement au téléphone */
+.courrier .encadre { padding: 0.75rem 1rem; margin-bottom: 1rem; border: 1px solid var(--bord); }
+.courrier .destinataire { margin-left: auto; max-width: 24rem; }
+.grille-vote { overflow-wrap: normal; }
+.grille-vote thead th { white-space: normal; }
+.grille-vote .rappel { background: var(--carte); font-weight: 500; }
+.grille-vote th, .grille-vote td { border: 1px solid var(--bord); }
+/* Feuille de présence au téléphone : chaque ligne devient une fiche, sans défilement */
+@media screen and (max-width: 40rem) {
+  .empilable, .empilable tbody, .empilable tr, .empilable td { display: block; }
+  .empilable thead, .empilable .emargement { display: none; }
+  .empilable tr { padding: 0.5rem 0; border-bottom: 1px solid var(--bord); }
+  .empilable tr:last-child { border-bottom: 0; }
+  .empilable td { padding: 0.15rem 1rem; border: 0; overflow-wrap: anywhere; }
+  .empilable td[data-titre]::before { content: attr(data-titre) " : "; font-weight: 600; }
+}
 @media print {
   .sans-impression { display: none; }
+  html:has(.courrier) { font-size: 10.5pt; }
+  .courrier td, .courrier th { padding: 0.4rem 0.6rem; }
+  .nouvelle-page { break-before: page; }
+  .grille-vote tr { break-inside: avoid; }
   .courrier { margin: 0; padding: 0; border: 0; }
   .courrier .question { break-inside: avoid; }
+  .courrier h2, .courrier h3 { break-after: avoid; }
 }

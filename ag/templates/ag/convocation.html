@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load jours %}
+{% block titre %}Convocation — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'ag:detail' assemblee.pk %}">← Retour à l'assemblée</a>{% endblock %}
+{% block contenu %}
+<div class="sans-impression">
+  <p class="explication">Imprimez cette page, ou enregistrez-la en PDF depuis le menu d'impression du navigateur. Joignez le formulaire de vote et toutes les pièces listées : sans elles, la décision peut être annulée (décret du 17 mars 1967, art. 11).</p>
+  {% if manques %}<p class="avertissement">Pas encore prête. Il manque : {{ manques|join:", " }}.</p>{% endif %}
+  {% if envoi_tardif %}<p class="avertissement">Envoi noté le {{ assemblee.convocation_envoyee_le|jour }}, trop tard pour respecter les 21 jours : sauf urgence, l'assemblée peut être annulée.</p>{% endif %}
+  {% if limite_envoi %}<p class="explication">À envoyer au plus tard le <strong>{{ limite_envoi|jour:"nom" }}</strong> : il faut au moins 21 jours avant la réunion, comptés à partir du lendemain de l'avis électronique ou de la première présentation du recommandé (art. 9, 64 et 64-1). Prenez de la marge pour le courrier, et vérifiez si le règlement de copropriété demande plus.</p>{% endif %}
+  <p class="explication">Envoi valable : lettre recommandée électronique, recommandé papier pour ceux qui l'ont demandé, ou remise en main propre contre signature (art. 64, 64-1 et 64-3). Un simple mail ne suffit pas.</p>
+  <div class="actions">
+    <a class="bouton" href="{% url 'ag:formulaire_vote' assemblee.pk %}">Formulaire de vote à joindre</a>
+    {% if peut_ecrire %}<a class="bouton second" href="{% url 'ag:modifier_convocation' assemblee.pk %}">Compléter la convocation</a>{% endif %}
+  </div>
+</div>
+<article class="courrier">
+  <p>{{ assemblee.organisateur|default:"………………………………" }}{% if assemblee.organisateur_adresse %}<br>{{ assemblee.organisateur_adresse|linebreaksbr }}{% endif %}{% if assemblee.organisateur_email %}<br>{{ assemblee.organisateur_email }}{% endif %}</p>
+  <p>Le {% if assemblee.convocation_envoyee_le %}{{ assemblee.convocation_envoyee_le|jour }}{% else %}{{ aujourdhui|jour }}{% endif %}</p>
+  <h1>Convocation à l'assemblée générale des copropriétaires</h1>
+  <p>{{ copropriete.nom|default:nom_instance }}{% if copropriete.adresse %}<br>{{ copropriete.adresse|linebreaksbr }}{% endif %}{% if copropriete.commune %}<br>{{ copropriete.commune }}{% endif %}{% if copropriete.immatriculation %}<br>Immatriculation : {{ copropriete.immatriculation }}{% endif %}</p>
+  <p>Madame, Monsieur,</p>
+  <p>Vous êtes convoqué à l'assemblée générale des copropriétaires :</p>
+  <p class="encadre"><strong>Date :</strong> {% if assemblee.date %}{{ assemblee.date|jour:"nom" }}{% else %}………………{% endif %}<br>
+  <strong>Heure :</strong> {% if assemblee.heure %}{{ assemblee.heure|time:"H:i" }}{% else %}………………{% endif %}<br>
+  <strong>Lieu :</strong> {{ assemblee.lieu|default:"………………" }}</p>
+  <h2>Si vous ne pouvez pas venir</h2>
+  <ul>
+    <li><strong>Donnez pouvoir</strong> à la personne de votre choix, copropriétaire ou non, sauf le syndic, ses proches et ses employés (loi du 10 juillet 1965, art. 22).</li>
+    <li><strong>Ou votez par correspondance</strong> avec le formulaire joint{% if limite_formulaire %}, qui doit arriver au plus tard le {{ limite_formulaire|jour:"nom" }}{% endif %} (décret du 17 mars 1967, art. 9 bis). Si vous, ou la personne à qui vous donnez pouvoir, êtes présent à l'assemblée, ce formulaire ne compte pas (art. 14-1).</li>
+  </ul>
+  <h2>Ordre du jour</h2>
+  <ol>{% for resolution in resolutions %}<li>{{ resolution.titre }}</li>{% endfor %}</ol>
+  <h2>Consultation des justificatifs des charges</h2>
+  <p>{{ assemblee.consultation_pieces|default:"………………………………"|linebreaksbr }}</p>
+  <h2>Projets de résolution</h2>
+  {% for resolution in resolutions %}
+  <section class="question">
+    <h3>Question n° {{ resolution.numero }} : {{ resolution.titre }}</h3>
+    {% if resolution.condition %}<p><strong>Mise au vote seulement si la question n° {{ resolution.condition.numero }} n'est pas adoptée.</strong></p>{% endif %}
+    {% if resolution.expose %}<p>{{ resolution.expose|linebreaksbr }}</p>{% endif %}
+    <p><strong>{% if resolution.majorite == "sans_vote" %}Point d'information{% else %}Projet de résolution{% endif %} :</strong> {{ resolution.texte|linebreaksbr }}</p>
+    <p>{{ resolution.get_majorite_display }}{% if resolution.fondement %} — {{ resolution.fondement }}{% endif %}</p>
+    {% if resolution.liste_pieces %}<p>Pièces jointes :</p><ul>{% for piece in resolution.liste_pieces %}<li>{{ piece }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  {% endfor %}
+  <p>Vous pouvez demander à recevoir les notifications et les mises en demeure par voie postale (décret du 17 mars 1967, art. 64-2).</p>
+  <p>Pièce jointe à toute convocation : le formulaire de vote par correspondance.</p>
+  <p class="signature">{{ assemblee.organisateur|default:"………………………………" }}</p>
+</article>
+{% endblock %}

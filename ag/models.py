@@ -47,6 +47,31 @@ class AssembleeGenerale(models.Model):
     heure = models.TimeField(null=True, blank=True)
     lieu = models.CharField(max_length=200, blank=True)
     notes = models.TextField(blank=True, help_text="Notes de préparation, jamais imprimées")
+    # Convocation (décret, art. 9) et formulaire de vote par correspondance.
+    organisateur = models.CharField(
+        "qui convoque",
+        max_length=200,
+        blank=True,
+        help_text="En général le syndic : nom, et qualité si ce n'est pas lui",
+    )
+    organisateur_adresse = models.TextField("son adresse postale", blank=True)
+    organisateur_email = models.EmailField(
+        "son adresse électronique",
+        blank=True,
+        help_text="Les votes par correspondance peuvent y être envoyés",
+    )
+    consultation_pieces = models.TextField(
+        "consultation des justificatifs des charges",
+        blank=True,
+        help_text="Lieu, jours et heures. Ex. : au bureau du syndic, lundi 3 mai de 9 h à 12 h",
+    )
+    convocation_envoyee_le = models.DateField(
+        "convocation envoyée le",
+        null=True,
+        blank=True,
+        validators=BORNES_DATE,
+        help_text="À remplir une fois l'envoi fait",
+    )
     cle_voix = models.ForeignKey(
         CleRepartition, null=True, blank=True, editable=False, on_delete=models.PROTECT, related_name="+"
     )
@@ -220,6 +245,9 @@ class Vote(models.Model):
         POUR = "pour", "Pour"
         CONTRE = "contre", "Contre"
         ABSTENTION = "abstention", "Abstention"
+        # Formulaire par correspondance laissé vide sur cette question : pas
+        # une abstention, le copropriétaire n'est pas compté.
+        VIDE = "vide", "Rien de coché"
 
     resolution = models.ForeignKey(Resolution, on_delete=models.PROTECT, related_name="votes")
     votant = models.ForeignKey(Votant, on_delete=models.PROTECT, related_name="votes")
