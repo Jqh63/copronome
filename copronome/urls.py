@@ -1,4 +1,5 @@
 from allauth.account.decorators import secure_admin_login
+from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
@@ -23,9 +24,11 @@ urlpatterns = [
     path("echeances/", include("echeances.urls")),
     path("eau/", include("eau.urls")),
     path("agenda/", include("agenda.urls")),
-    path("assemblees/", include("ag.urls")),
     path("journal/", include("audit.urls")),
     path("invitation/", include("acces.urls")),
     path("compte/", include("allauth.urls")),
     path("admin/", admin.site.urls),
 ]
+
+if settings.MODULE_AG:
+    urlpatterns.append(path("assemblees/", include("ag.urls")))
