@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block titre %}{{ titre }} — {{ nom_instance }}{% endblock %}
+{% block retour %}{% if assemblee.pk %}<a class="retour" href="{% url 'ag:detail' assemblee.pk %}">← Retour à l'assemblée</a>{% else %}<a class="retour" href="{% url 'ag:liste' %}">← Retour aux assemblées</a>{% endif %}{% endblock %}
+{% block contenu %}
+<h1>{{ titre }}</h1>
+<p class="explication">Un titre suffit pour commencer : la date et le lieu se complètent quand ils sont connus.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Enregistrer</button></form>
+{% endblock %}

@@ -1,0 +1,177 @@
+"""Assemblées générales : préparation des résolutions (ADR de conception, § 2).
+
+Premier lot : préparer l'ordre du jour et sortir la demande d'inscription à
+notifier au syndic. Une assemblée concerne toute la copropriété : pas de
+`batiment` (acces.droits, DOMAINES_COPRO_ENTIERE).
+
+Les règles de droit citées ici ont été lues sur Légifrance le 2026-12-23
+(loi n° 65-557 du 10 juillet 1965, décret n° 67-223 du 17 mars 1967).
+"""
+
+from django.core.exceptions import ValidationError
+from django.db import models, transaction
+from django.db.models import F, Q
+
+from echeances.models import BORNES_DATE
+
+
+class Majorite(models.TextChoices):
+    ARTICLE_24 = "24", "Majorité simple (art. 24)"
+    ARTICLE_25 = "25", "Majorité absolue (art. 25)"
+    ARTICLE_26 = "26", "Double majorité (art. 26)"
+    UNANIMITE = "unanimite", "Unanimité"
+    SANS_VOTE = "sans_vote", "Information, sans vote"
+
+
+# Ce que chaque majorité exige, en clair (loi, art. 24 I, 25, 25-1, 26, 26-1).
+EXPLICATIONS_MAJORITE = {
+    Majorite.ARTICLE_24: "Plus de voix pour que contre, parmi les présents, représentés et votants "
+    "par correspondance. Les abstentions ne comptent pas.",
+    Majorite.ARTICLE_25: "Plus de la moitié des voix de tous les copropriétaires, absents compris. "
+    "Si le projet n'obtient qu'au moins le tiers de ces voix, un second vote a lieu aussitôt "
+    "à la majorité simple (art. 25-1).",
+    Majorite.ARTICLE_26: "Plus de la moitié des copropriétaires, réunissant au moins les deux tiers "
+    "de toutes les voix. Un second vote à la majorité absolue est possible sous conditions (art. 26-1).",
+    Majorite.UNANIMITE: "Toutes les voix de tous les copropriétaires.",
+    Majorite.SANS_VOTE: "Point d'information : l'assemblée en discute sans rien décider.",
+}
+
+
+class AssembleeGenerale(models.Model):
+    titre = models.CharField(max_length=150, help_text="Ex. : Assemblée générale annuelle 2027")
+    date = models.DateField(
+        "date prévue", null=True, blank=True, validators=BORNES_DATE, help_text="Vide si pas encore fixée"
+    )
+    heure = models.TimeField(null=True, blank=True)
+    lieu = models.CharField(max_length=200, blank=True)
+    notes = models.TextField(blank=True, help_text="Notes de préparation, jamais imprimées")
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        # Sans date d'abord : ce sont celles qu'on prépare.
+        ordering = [F("date").desc(nulls_first=True), "-pk"]
+        verbose_name = "assemblée générale"
+        verbose_name_plural = "assemblées générales"
+
+    def __str__(self):
+        return self.titre
+
+    def ordre_du_jour(self):
+        """Résolutions dans l'ordre, chacune avec son `numero` (1, 2, 3…).
+
+        Le numéro se déduit du rang : une résolution conditionnelle cite
+        ainsi toujours le bon numéro, même après un déplacement."""
+        resolutions = list(self.resolutions.all())
+        par_pk = {}
+        for numero, resolution in enumerate(resolutions, start=1):
+            resolution.numero = numero
+            par_pk[resolution.pk] = resolution
+        for resolution in resolutions:
+            resolution.condition = par_pk.get(resolution.si_rejet_de_id)
+        return resolutions
+
+
+class Resolution(models.Model):
+    assemblee = models.ForeignKey(AssembleeGenerale, on_delete=models.CASCADE, related_name="resolutions")
+    rang = models.PositiveIntegerField(editable=False)
+    titre = models.CharField(max_length=200)
+    texte = models.TextField(
+        "projet de résolution", help_text="Le texte exact soumis au vote. Remplacez chaque « … »."
+    )
+    majorite = models.CharField("majorité", max_length=10, choices=Majorite.choices)
+    fondement = models.CharField(
+        "texte de loi", max_length=300, blank=True, help_text="Article qui fixe cette majorité"
+    )
+    expose = models.TextField(
+        "explication", blank=True, help_text="Pourquoi cette résolution, en quelques phrases"
+    )
+    pieces = models.TextField(
+        "pièces à joindre", blank=True, help_text="Une par ligne : contrat, devis, projet…"
+    )
+    # Repli : PROTECT, car effacer la résolution visée rendrait le repli
+    # inconditionnel sans que personne ne le voie.
+    si_rejet_de = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="replis",
+        verbose_name="seulement si cette résolution est rejetée",
+        help_text="Pour une solution de repli. Vide = toujours soumise au vote",
+    )
+
+    class Meta:
+        ordering = ["rang", "pk"]
+        verbose_name = "résolution"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(si_rejet_de__isnull=True) | ~Q(si_rejet_de=F("pk")),
+                name="resolution_repli_autre_resolution",
+            )
+        ]
+
+    def __str__(self):
+        return self.titre
+
+    @property
+    def explication_majorite(self):
+        return EXPLICATIONS_MAJORITE[self.majorite]
+
+    @property
+    def liste_pieces(self):
+        return [ligne.strip() for ligne in self.pieces.splitlines() if ligne.strip()]
+
+    @property
+    def a_completer(self):
+        """Vrai tant que la trame d'une résolution type n'est pas remplie."""
+        return "…" in self.titre or "…" in self.texte
+
+    def clean(self):
+        if self.pk and self.majorite == Majorite.SANS_VOTE and self.replis.exists():
+            raise ValidationError(
+                {"majorite": "Une autre résolution sert de repli à celle-ci : elle doit être votée."}
+            )
+        visee = self.si_rejet_de
+        if visee is None:
+            return
+        if visee.assemblee_id != self.assemblee_id:
+            raise ValidationError({"si_rejet_de": "Cette résolution appartient à une autre assemblée."})
+        if visee.majorite == Majorite.SANS_VOTE:
+            raise ValidationError({"si_rejet_de": "Un point sans vote ne peut pas être rejeté."})
+        if self.rang is not None and visee.rang >= self.rang:
+            raise ValidationError({"si_rejet_de": "Le repli doit être voté après la résolution visée."})
+
+
+def _verrouiller(assemblee):
+    """Sérialise les changements d'ordre d'une même assemblée."""
+    AssembleeGenerale.objects.select_for_update().get(pk=assemblee.pk)
+
+
+@transaction.atomic
+def ajouter(resolution):
+    """Place la résolution en fin d'ordre du jour."""
+    _verrouiller(resolution.assemblee)
+    dernier = resolution.assemblee.resolutions.aggregate(dernier=models.Max("rang"))["dernier"]
+    resolution.rang = (dernier or 0) + 1
+    resolution.full_clean()
+    resolution.save()
+    return resolution
+
+
+@transaction.atomic
+def deplacer(resolution, sens):
+    """Échange la résolution avec sa voisine (`sens` : -1 monte, +1 descend).
+    Refuse de placer un repli avant la résolution qu'il remplace."""
+    _verrouiller(resolution.assemblee)
+    ordre = list(resolution.assemblee.resolutions.all())
+    depart = next(i for i, r in enumerate(ordre) if r.pk == resolution.pk)
+    arrivee = depart + sens
+    if not 0 <= arrivee < len(ordre):
+        return
+    ordre[depart], ordre[arrivee] = ordre[arrivee], ordre[depart]
+    positions = {r.pk: i for i, r in enumerate(ordre)}
+    if any(r.si_rejet_de_id and positions[r.si_rejet_de_id] > positions[r.pk] for r in ordre):
+        raise ValidationError("Un repli reste placé après la résolution qu'il remplace.")
+    for rang, r in enumerate(ordre, start=1):
+        r.rang = rang
+    Resolution.objects.bulk_update(ordre, ["rang"])

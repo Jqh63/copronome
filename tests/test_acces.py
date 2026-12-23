@@ -27,6 +27,7 @@ MODULES_APP = (
     "echeances.",
     "agenda.",
     "eau.",
+    "ag.",
     "audit.",
 )
 

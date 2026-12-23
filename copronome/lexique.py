@@ -64,6 +64,18 @@ MOTS = (
         "les travaux et le choix du syndic.",
     ),
     Mot(
+        "ordre-du-jour",
+        "Ordre du jour",
+        "La liste des questions examinées pendant l'assemblée générale, envoyée avec la convocation. "
+        "L'assemblée ne peut rien décider sur une question qui n'y figure pas.",
+    ),
+    Mot(
+        "resolution",
+        "Résolution",
+        "Le texte exact d'une décision soumise au vote de l'assemblée générale. "
+        "Selon le sujet, la loi demande une majorité plus ou moins forte.",
+    ),
+    Mot(
         "transmis",
         "Transmis au syndic",
         "Le problème a été confié au syndic, chargé de faire intervenir une entreprise. "
