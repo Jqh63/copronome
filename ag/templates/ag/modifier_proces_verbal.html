@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block titre %}Compléter le procès-verbal — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'ag:proces_verbal' assemblee.pk %}">← Retour au procès-verbal</a>{% endblock %}
+{% block contenu %}
+<h1>Compléter le procès-verbal</h1>
+<p class="explication">{{ assemblee.titre }}. Les votes et les présences y sont déjà repris.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Enregistrer</button></form>
+{% endblock %}

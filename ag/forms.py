@@ -27,6 +27,29 @@ class ConvocationForm(forms.ModelForm):
         widgets = {"convocation_envoyee_le": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
 
 
+class ProcesVerbalForm(forms.ModelForm):
+    class Meta:
+        model = AssembleeGenerale
+        fields = ["president_seance", "secretaire", "scrutateurs", "heure_fin", "incidents_techniques"]
+        widgets = {"heure_fin": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
+
+
+class ReservesForm(forms.ModelForm):
+    class Meta:
+        model = Resolution
+        fields = ["reserves"]
+
+
+class RetraitForm(forms.ModelForm):
+    class Meta:
+        model = Resolution
+        fields = ["retrait_motif"]
+
+
+class ReouvertureForm(forms.Form):
+    motif = forms.CharField(label="Ce qu'il faut corriger", max_length=200)
+
+
 class ResolutionForm(forms.ModelForm):
     class Meta:
         model = Resolution
@@ -92,7 +115,7 @@ class VoteForm(forms.Form):
         help_text="Sauf les votes par correspondance : recopiez chaque formulaire.",
     )
 
-    def __init__(self, *args, participants, tour, amendee, **kwargs):
+    def __init__(self, *args, participants, tour, amendee, texte_vote="", **kwargs):
         super().__init__(*args, **kwargs)
         self.participants = participants
         if tour == 1:
@@ -102,6 +125,13 @@ class VoteForm(forms.Form):
                 initial=amendee,
                 help_text="Les votes « pour » reçus par correspondance ne comptent alors plus "
                 "(loi du 10 juillet 1965, art. 17-1 A).",
+            )
+            self.fields["texte_vote"] = forms.CharField(
+                label="Nouveau texte, tel qu'il est voté",
+                widget=forms.Textarea,
+                required=False,
+                initial=texte_vote,
+                help_text="Seulement si le texte a été modifié en séance",
             )
         for votant in participants:
             precision = (
@@ -120,6 +150,10 @@ class VoteForm(forms.Form):
 
     def clean(self):
         donnees = super().clean()
+        if donnees.get("amendee") and not donnees.get("texte_vote"):
+            self.add_error("texte_vote", "Recopiez le texte modifié : il figurera au procès-verbal.")
+        elif donnees.get("texte_vote") and not donnees.get("amendee"):
+            self.add_error("amendee", "Cochez cette case, ou effacez le nouveau texte.")
         self.sens = {}
         for votant in self.participants:
             champ = f"votant_{votant.pk}"

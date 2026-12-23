@@ -4,6 +4,7 @@
 {% block retour %}<a class="retour" href="{% url 'ag:liste' %}">← Retour aux assemblées</a>{% endblock %}
 {% block contenu %}
 <h1>{{ assemblee.titre }}</h1>
+{% if assemblee.close_le %}<p class="condition">Assemblée clôturée le {{ assemblee.close_le|jour }} : plus rien ne change.</p>{% endif %}
 <dl>
   <dt>Date</dt><dd>{% if assemblee.date %}{{ assemblee.date|jour:"nom" }}{% if assemblee.heure %} à {{ assemblee.heure|time:"H:i" }}{% endif %}{% else %}À fixer{% endif %}</dd>
   {% if assemblee.lieu %}<dt>Lieu</dt><dd>{{ assemblee.lieu }}</dd>{% endif %}
@@ -13,6 +14,7 @@
   {% if resolutions %}<a class="bouton" href="{% url 'ag:demande' assemblee.pk %}">Demande à envoyer au syndic</a>{% endif %}
   {% if resolutions %}<a class="bouton second" href="{% url 'ag:convocation' assemblee.pk %}">Convocation</a>{% endif %}
   {% if peut_ecrire or feuille_prete %}<a class="bouton second" href="{% url 'ag:feuille' assemblee.pk %}">Feuille de présence</a>{% endif %}
+  {% if feuille_prete %}<a class="bouton second" href="{% url 'ag:proces_verbal' assemblee.pk %}">Procès-verbal</a>{% endif %}
   {% if peut_ecrire %}<a class="bouton second" href="{% url 'ag:modifier' assemblee.pk %}">Modifier la date ou le lieu</a>{% endif %}
 </div>
 <h2>Résolutions</h2>
@@ -29,14 +31,18 @@
     {% for r in resolution.tours %}
     <p><strong>{% if r.tour == 2 %}Second vote{% else %}Vote{% endif %} ({{ r.libelle_majorite }}) :</strong> pour {{ r.decompte.voix_pour }}, contre {{ r.decompte.voix_contre }}, abstention {{ r.decompte.voix_abstention }} sur {{ r.decompte.voix_total }} voix ; {{ r.decompte.membres_pour }} copropriétaire{{ r.decompte.membres_pour|pluralize }} pour sur {{ r.decompte.membres_total }}.</p>
     {% endfor %}
-    {% if resolution.amendee %}<p class="meta">Texte modifié en séance : les « pour » par correspondance ne sont pas comptés.</p>{% endif %}
+    {% if resolution.amendee %}<p class="meta">Texte modifié en séance : les « pour » par correspondance ne sont pas comptés.</p>{% if resolution.texte_vote %}<p><strong>Texte voté :</strong> {{ resolution.texte_vote|linebreaksbr }}</p>{% endif %}{% endif %}
+    {% if resolution.reserves %}<p><strong>Réserves :</strong> {{ resolution.reserves|linebreaksbr }}</p>{% endif %}
+    {% if resolution.retrait_motif %}<p><strong>Pas mise au vote :</strong> {{ resolution.retrait_motif }}</p>{% endif %}
     {% if feuille_prete %}<p class="badges"><span class="badge{% if resolution.issue == 'adoptee' %} b-resolu{% elif resolution.issue == 'rejetee' %} b-urgent{% elif resolution.issue == 'second_vote' %} b-haute{% else %} b-transmis{% endif %}">{{ resolution.libelle_issue }}</span></p>{% endif %}
     {% if peut_ecrire and resolution.votable %}<div class="actions"><a class="bouton" href="{% url 'ag:voter' resolution.pk %}">{% if resolution.tours %}Saisir le second vote{% else %}Saisir le vote{% endif %}<span class="lecteur-ecran"> de la résolution {{ resolution.numero }}</span></a></div>{% endif %}
     {% if peut_ecrire and resolution.tours %}
+    <p><a href="{% url 'ag:noter_reserves' resolution.pk %}">Noter une réserve<span class="lecteur-ecran"> sur la résolution {{ resolution.numero }}</span></a></p>
     <details class="plus"><summary>Corriger une erreur de saisie</summary>
       <form method="post" action="{% url 'ag:effacer_vote' resolution.pk %}">{% csrf_token %}<button type="submit" class="second">Effacer le dernier vote</button></form>
     </details>
     {% elif peut_ecrire %}
+    {% if feuille_prete and resolution.majorite != "sans_vote" %}<p><a href="{% url 'ag:noter_retrait' resolution.pk %}">{% if resolution.retrait_motif %}Remettre au vote{% else %}Ne pas mettre au vote{% endif %}<span class="lecteur-ecran"> la résolution {{ resolution.numero }}</span></a></p>{% endif %}
     <div class="actions">
       <a class="bouton second" href="{% url 'ag:modifier_resolution' resolution.pk %}">Modifier<span class="lecteur-ecran"> la résolution {{ resolution.numero }}</span></a>
       {% if not forloop.first %}<form method="post" action="{% url 'ag:deplacer_resolution' resolution.pk %}">{% csrf_token %}<input type="hidden" name="sens" value="monter"><button type="submit" class="second">Monter<span class="lecteur-ecran"> la résolution {{ resolution.numero }}</span></button></form>{% endif %}

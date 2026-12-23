@@ -271,6 +271,7 @@ h2[id], dt[id] { scroll-margin-top: 1rem; }
 .courrier { overflow-wrap: anywhere; } /* pointillés à remplir : pas de débordement au téléphone */
 .courrier .encadre { padding: 0.75rem 1rem; margin-bottom: 1rem; border: 1px solid var(--bord); }
 .courrier .destinataire { margin-left: auto; max-width: 24rem; }
+.courrier .signatures { display: flex; flex-wrap: wrap; gap: 1rem 3rem; min-height: 7rem; margin-top: 2rem; break-inside: avoid; }
 .grille-vote { overflow-wrap: normal; }
 .grille-vote thead th { white-space: normal; }
 .grille-vote .rappel { background: var(--carte); font-weight: 500; }

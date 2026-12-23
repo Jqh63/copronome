@@ -1,0 +1,1 @@
+{% for votant in votants %}{{ votant.nom }} ({{ votant.voix }} voix){% if not forloop.last %}, {% endif %}{% endfor %}
