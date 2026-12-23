@@ -4,6 +4,7 @@
 {% block contenu %}
 <h1>Feuille de présence</h1>
 <p class="explication">{{ assemblee.titre }}. Les copropriétaires d'un même lot (indivision, usufruit) forment une seule ligne : une seule personne vote pour eux.</p>
+<p class="explication sans-impression">Les noms et adresses de cette feuille sont gardés sans limite de durée, comme le procès-verbal, dont elle est une annexe (décret du 17 mars 1967, art. 17 et 33).</p>
 {% if votants %}
 <p><strong>{{ participants|length }} sur {{ votants|length }}</strong> copropriétaires participent, soit <strong>{{ voix_participants }} voix sur {{ voix_total }}</strong>.</p>
 <p class="explication sans-impression">Le syndic, ses proches et ses employés ne peuvent ni recevoir de pouvoir ni présider l'assemblée (loi du 10 juillet 1965, art. 22).</p>

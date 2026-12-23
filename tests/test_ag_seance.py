@@ -15,6 +15,7 @@ from ag.models import AssembleeGenerale, Majorite, Resolution, Votant, Vote, ajo
 from ag.seance import Issue
 from audit.models import Action, JournalAudit
 from copro.models import Batiment, CleRepartition, Detention, Lot, Personne, Tantieme
+from copro.purge import purger
 from tests.test_acces import _compte
 
 M, Mode, Sens = Majorite, Votant.Mode, Vote.Sens
@@ -117,6 +118,19 @@ def test_la_feuille_cumule_les_lots_d_un_meme_proprietaire(ag, cle):
     seance.ouvrir_feuille(ag, cle, None)
     # P01 a 600 voix sur 1 000, plus de la moitié : ramené aux 400 des autres.
     assert {v.nom: (v.voix, v.lots) for v in ag.votants.all()} == {"P01": (400, "01, 02"), "P03": (400, "03")}
+
+
+def test_la_purge_garde_la_feuille_de_presence_et_la_page_le_dit(ag, cle, president):
+    parti, _ = _copro(cle, 400, 600)
+    Personne.objects.filter(pk=parti.pk).update(adresse_postale="1 rue Fictive")
+    seance.ouvrir_feuille(ag, cle, None)
+    Detention.objects.filter(personne=parti).update(fin=JOUR_AG)
+    purger(JOUR_AG.replace(year=JOUR_AG.year + 6), appliquer=True)
+    parti.refresh_from_db()
+    assert parti.nom == "Personne effacée"  # contrôle positif : la purge a bien eu lieu
+    assert ag.votants.filter(nom="P01", adresse="1 rue Fictive").exists()
+    page = president.get(reverse("ag:feuille", args=[ag.pk])).content.decode()
+    assert "gardés sans limite de durée" in page
 
 
 def test_moitie_exacte_des_voix_n_est_pas_reduite(ag, cle):
