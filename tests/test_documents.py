@@ -199,9 +199,7 @@ def test_macros_cherchees_quelle_que_soit_l_ecriture_du_xml(contenu):
     [
         _office('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<Types/>'),
         _office("\ufeff<?xml version='1.0' encoding='utf-8'?><Types/>"),
-        _odf(
-            '<?xml version="1.0" encoding="UTF-8"?><p a="l&#39;eau&#10;">&#233;t&#xe9; &amp;#80;</p>'
-        ),
+        _odf('<?xml version="1.0" encoding="UTF-8"?><p a="l&#39;eau&#10;">&#233;t&#xe9; &amp;#80;</p>'),
     ],
 )
 def test_xml_ordinaire_accepte(contenu):
