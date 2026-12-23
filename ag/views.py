@@ -70,11 +70,18 @@ def _peut_ecrire(request, assemblee):
     return not assemblee.close_le and peut(request.user, ECRIRE, "ag", assemblee)
 
 
+def _sous_verrou(request, modele, pk):
+    """L'objet à modifier, relu une fois le verrou obtenu : la copie d'avant
+    l'attente effacerait à l'enregistrement ce qu'une autre écriture vient de poser."""
+    objets = modele.objects.select_related("assemblee")
+    objet = get_object_or_404(objets, pk=pk)
+    verifier(request.user, ECRIRE, "ag", objet.assemblee)
+    verrouiller(objet.assemblee)
+    return get_object_or_404(objets, pk=pk)
+
+
 def _resolution(request, pk):
-    resolution = get_object_or_404(Resolution.objects.select_related("assemblee"), pk=pk)
-    verifier(request.user, ECRIRE, "ag", resolution.assemblee)
-    verrouiller(resolution.assemblee)
-    return resolution
+    return _sous_verrou(request, Resolution, pk)
 
 
 @exige(LIRE, "ag")
@@ -354,9 +361,7 @@ def feuille(request, pk):
 @exige(ECRIRE, "ag")
 @refuse_si_close
 def participation(request, pk):
-    votant = get_object_or_404(Votant.objects.select_related("assemblee"), pk=pk)
-    verifier(request.user, ECRIRE, "ag", votant.assemblee)
-    verrouiller(votant.assemblee)
+    votant = _sous_verrou(request, Votant, pk)
     form = ParticipationForm(request.POST or None, instance=votant)
     if request.method == "POST" and form.is_valid():
         try:
