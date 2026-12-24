@@ -52,7 +52,7 @@ def lancer(tmp_path):
             # Réponses posées par le test : volumes, image qui tourne, image voulue.
             script += 'case "$1 $2" in "volume ls") f=volumes ;; "image inspect") f=voulue ;;'
             script += ' "inspect -f") echo sha256:cluster ;; "inspect --format") f=actuelle ;;'
-            script += ' "compose -f") case "$*" in *importer_lots* | *deposer_document*)'
+            script += ' "compose -f") case "$*" in *importer_* | *deposer_document*)'
             script += " f=lots.recu ;; esac ;; esac\n"
             script += f'[ "$f" != lots.recu ] || {{ cat > "{tmp_path}/$f"; exit 0; }}\n'
             script += f'[ -z "$f" ] || cat "{tmp_path}/$f" 2>/dev/null\nexit 0\n'
@@ -517,6 +517,24 @@ def test_importer_lots_refuse_sans_appel(lancer, instance_creee, commande, entre
     assert res.returncode == 2
     assert motif in res.stderr
     assert appels == []
+
+
+@pytest.mark.parametrize(("suite", "option"), [("", ""), (" appliquer", " --appliquer")])
+def test_importer_suivi_transmet_le_json(lancer, instance_creee, tmp_path, suite, option):
+    suivi = '{"echeances": [{"titre": "$(id) `id`"}]}\n'
+    res, appels = lancer(f"importer-suivi {ID}{suite}", suivi)
+    assert res.returncode == 0, res.stderr
+    assert appels == [
+        f"docker compose -f {DEPOT}/compose.yaml -p copronome-{ID} --env-file {instance_creee} "
+        f"exec -T app /app/docker/entrypoint.sh importer_suivi{option}"
+    ]
+    assert (tmp_path / "lots.recu").read_text() == suivi
+
+
+def test_importer_suivi_refuse_une_option_inconnue(lancer, instance_creee):
+    res, appels = lancer(f"importer-suivi {ID} forcer", "{}")
+    assert (res.returncode, appels) == (2, [])
+    assert "attendu : importer-suivi" in res.stderr
 
 
 DOCUMENT = '{"titre": "Fiche"}\n%PDF-1.7\n\x00\x01 $(id) `id`\n'
