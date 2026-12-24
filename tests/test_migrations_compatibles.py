@@ -15,11 +15,20 @@ ECARTS_LIVRES = {
     ("incidents", "0003_photo", "AddField incident.photo non nul sans db_default"),
     ("incidents", "0003_photo", "AddField incident.photo_taille non nul sans db_default"),
     ("incidents", "0003_photo", "AddField incident.photo_type non nul sans db_default"),
+    # ag 0002 à 0004 : livrées avec 0001, module encore éteint ; aucun ancien code n'y écrivait.
+    ("ag", "0002_seance", "AddField resolution.amendee non nul sans db_default"),
+    ("ag", "0003_convocation", "AddField assembleegenerale.consultation_pieces non nul sans db_default"),
+    ("ag", "0003_convocation", "AddField assembleegenerale.organisateur non nul sans db_default"),
+    ("ag", "0003_convocation", "AddField assembleegenerale.organisateur_adresse non nul sans db_default"),
+    ("ag", "0003_convocation", "AddField assembleegenerale.organisateur_email non nul sans db_default"),
+    ("ag", "0004_proces_verbal", "AddField assembleegenerale.incidents_techniques non nul sans db_default"),
+    ("ag", "0004_proces_verbal", "AddField assembleegenerale.president_seance non nul sans db_default"),
+    ("ag", "0004_proces_verbal", "AddField assembleegenerale.scrutateurs non nul sans db_default"),
+    ("ag", "0004_proces_verbal", "AddField assembleegenerale.secretaire non nul sans db_default"),
+    ("ag", "0004_proces_verbal", "AddField resolution.reserves non nul sans db_default"),
+    ("ag", "0004_proces_verbal", "AddField resolution.retrait_motif non nul sans db_default"),
+    ("ag", "0004_proces_verbal", "AddField resolution.texte_vote non nul sans db_default"),
 }
-
-# Module éteint en service (COPRONOME_MODULE_AG) : l'ancien code n'y écrit rien.
-# À retirer quand une instance l'allume.
-APPS_ETEINTES = {"ag"}
 
 RETRAITS = (migrations.RemoveField, migrations.DeleteModel, migrations.RenameField, migrations.RenameModel)
 
@@ -42,7 +51,7 @@ def test_les_migrations_gardent_l_ancien_code_en_marche():
     trouves = {
         (app, nom, raison)
         for (app, nom), migration in MigrationLoader(None).disk_migrations.items()
-        if app in maison - APPS_ETEINTES
+        if app in maison
         for raison in map(ecart, migration.operations)
         if raison
     }
