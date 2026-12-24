@@ -52,7 +52,8 @@ def lancer(tmp_path):
             # Réponses posées par le test : volumes, image qui tourne, image voulue.
             script += 'case "$1 $2" in "volume ls") f=volumes ;; "image inspect") f=voulue ;;'
             script += ' "inspect -f") echo sha256:cluster ;; "inspect --format") f=actuelle ;;'
-            script += ' "compose -f") case "$*" in *importer_lots*) f=lots.recu ;; esac ;; esac\n'
+            script += ' "compose -f") case "$*" in *importer_lots* | *deposer_document*)'
+            script += " f=lots.recu ;; esac ;; esac\n"
             script += f'[ "$f" != lots.recu ] || {{ cat > "{tmp_path}/$f"; exit 0; }}\n'
             script += f'[ -z "$f" ] || cat "{tmp_path}/$f" 2>/dev/null\nexit 0\n'
         if nom == "age":
@@ -512,6 +513,38 @@ def test_importer_lots_transmet_le_tableau(lancer, instance_creee, tmp_path, sui
     ],
 )
 def test_importer_lots_refuse_sans_appel(lancer, instance_creee, commande, entree, motif):
+    res, appels = lancer(commande, entree)
+    assert res.returncode == 2
+    assert motif in res.stderr
+    assert appels == []
+
+
+DOCUMENT = '{"titre": "Fiche"}\n%PDF-1.7\n\x00\x01 $(id) `id`\n'
+
+
+@pytest.mark.parametrize(("suite", "option"), [("", ""), (" appliquer", " --appliquer")])
+def test_deposer_document_transmet_le_fichier(lancer, instance_creee, tmp_path, suite, option):
+    res, appels = lancer(f"deposer-document {ID}{suite}", DOCUMENT)
+    assert res.returncode == 0, res.stderr
+    assert appels == [
+        f"docker compose -f {DEPOT}/compose.yaml -p copronome-{ID} --env-file {instance_creee} "
+        f"exec -T app /app/docker/entrypoint.sh deposer_document{option}"
+    ]
+    assert (tmp_path / "lots.recu").read_text() == DOCUMENT
+
+
+@pytest.mark.parametrize(
+    ("commande", "entree", "motif"),
+    [
+        (f"deposer-document {ID}", "", "vide"),
+        (f"deposer-document {ID}", "x" * 22020097, "octets"),
+        (f"deposer-document {ID} forcer", DOCUMENT, "attendu"),
+        (f"deposer-document {ID} appliquer encore", DOCUMENT, "trop d'arguments"),
+        ("deposer-document", DOCUMENT, "identifiant"),
+        ("deposer-document iabsente0000", DOCUMENT, "absente"),
+    ],
+)
+def test_deposer_document_refuse_sans_appel(lancer, instance_creee, commande, entree, motif):
     res, appels = lancer(commande, entree)
     assert res.returncode == 2
     assert motif in res.stderr
