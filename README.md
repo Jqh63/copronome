@@ -123,6 +123,7 @@ ssh <alias> deployer-base                         # pg_hba depuis le registre, c
 ssh <alias> deployer-frontal                      # Caddyfile depuis le registre, frontal démarré et rechargé
 ssh <alias> deployer-instance <id>                # instance active à l'image approuvée (ghcr.io/jqh63/copronome@sha256:<digest>) ; si l'image change, sauvegarde chiffrée d'abord, sinon rien n'est migré
 ssh <alias> importer-lots <id> [appliquer] < lots.tsv   # lots et tantièmes (`manage.py importer_lots`), 64 Kio au plus ; contrôle seul sans `appliquer` ; refusé si la base a déjà des lots
+ssh <alias> deposer-document <id> [appliquer] < fiche-et-fichier   # un document (`manage.py deposer_document`) : fiche JSON sur la première ligne, puis le fichier ; contrôle seul sans `appliquer` ; visible du conseil syndical seul
 ssh <alias> redemarrer                            # redémarrage dans 15 s, détaché, sous le verrou (une sauvegarde ou un tir en cours finit d'abord) ; refusé pendant une mise à jour apt et dans les 10 min après un démarrage ; preuve : `etat` (ligne `demarrage` différente)
 ```
 
