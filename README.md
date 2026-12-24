@@ -33,6 +33,7 @@ python3 -m venv .venv
 .venv/bin/pytest -q
 COPRONOME_DEBUG=1 .venv/bin/python manage.py migrate
 COPRONOME_DEBUG=1 .venv/bin/python manage.py charger_demo --activite   # base vide seulement
+COPRONOME_DEBUG=1 .venv/bin/python manage.py importer_lots < lots.tsv         # contrôle ; --appliquer pour enregistrer
 COPRONOME_DEBUG=1 .venv/bin/python manage.py runserver
 ```
 
