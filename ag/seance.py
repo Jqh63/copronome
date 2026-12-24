@@ -211,6 +211,8 @@ class Issue:
     RETIREE = "retiree"
 
 
+TRAME_A_COMPLETER = "Remplacez d'abord les « … » : ce texte figurera au procès-verbal."
+
 LIBELLES_ISSUE = {
     Issue.ADOPTEE: "Adoptée",
     Issue.REJETEE: "Rejetée",
@@ -262,6 +264,8 @@ def enregistrer_vote(resolution, sens_par_votant, acteur, amendee=False, texte_v
     tour = tour_a_voter(resolution)
     if tour is None:
         raise ValidationError("Cette résolution n'est pas à voter maintenant.")
+    if tour == 1 and resolution.a_completer:
+        raise ValidationError(TRAME_A_COMPLETER)
     participants = {v.pk: v for v in resolution.assemblee.votants.all() if v.participe}
     if not participants:
         raise ValidationError("Personne n'est noté présent, représenté ou votant par correspondance.")
