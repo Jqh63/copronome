@@ -1,8 +1,8 @@
 name: Tests
 
+# Sur `main`, lancé par image.yml, qui ne publie qu'après son succès.
 on:
-  push:
-    branches: [main]
+  workflow_call:
   pull_request:
 
 permissions:

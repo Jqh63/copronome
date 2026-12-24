@@ -20,7 +20,15 @@ permissions:
   contents: read
 
 jobs:
+  # Aucune image sans tests verts sur ce commit-là : le serveur refuse un commit
+  # sans image, un commit rouge ne peut donc pas être mis en ligne.
+  tests:
+    uses: ./.github/workflows/tests.yml
+  conteneurs:
+    uses: ./.github/workflows/conteneurs.yml
+
   image:
+    needs: [tests, conteneurs]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
