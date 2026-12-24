@@ -11,7 +11,9 @@
 # de corps (413), l'absence de jeton dans le journal (avec contrôle positif),
 # le rôle Postgres restreint, les cookies __Host- et les rappels, puis la
 # sauvegarde chiffrée de A (exploitation/sauvegarder.py, `age` requis) et sa
-# restauration dans une instance jetable R (exploitation/restaurer.py). Projets
+# restauration dans une instance jetable R (exploitation/restaurer.py), puis sur
+# place dans A (restaurer_sur_place.py). Avec COPRONOME_ESSAI_RETOUR=1 (CI) :
+# l'image publiée d'avant tourne sur la base migrée de B. Projets
 # compose isolés, détruits à la sortie (volumes compris).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -311,6 +313,53 @@ with connection.cursor() as c:
 PY
 ) || echec "R restaurée : droits"
 grep -qF "ROLE=copronome_${R}_app INSERT=True UPDATE=False TRIGGER=1" <<<"$droits_r" || echec "R restaurée : $droits_r"
+
+# Retour arrière des données (README) : A abîmée après sa sauvegarde, puis
+# restaurée sur place ; l'état abîmé est gardé de côté.
+instance $A exec -T app python manage.py copropriete --nom "Abimee" --commune Exempleville --code-insee 99998 \
+    >/dev/null || echec "altération de A"
+instance $A exec -T app rm "/srv/media/$temoin.txt" || echec "retrait du témoin de A"
+abimee=$(donnees $A) || echec "données de A abîmée"
+grep -qF "NOMS=['Abimee']" <<<"$abimee" || echec "contrôle positif : A non abîmée : $abimee"
+sur_place() {
+    python3 -m exploitation.restaurer_sur_place "$sauvegarde" "$1" "$racine/$A/instance.env" --projet "copronome-essai-$A"
+}
+if sur_place "$racine/autre-cle.txt" 2>/dev/null; then echec "restauration sur place avec une autre clé acceptée"; fi
+[ "$(donnees $A)" = "$abimee" ] || echec "A touchée par une restauration refusée"
+sur_place "$racine/cle-$A.txt" || echec "restauration de A sur place"
+instance $A up -d --wait --wait-timeout 180 || echec "démarrage de A restaurée sur place"
+apres=$(donnees $A) || echec "données de A restaurée sur place"
+[ "$apres" = "$avant" ] || echec "A restaurée sur place : $apres au lieu de $avant"
+instance $A exec -T app grep -qx "$temoin" "/srv/media/$temoin.txt" || echec "A restaurée sur place : témoin"
+cote=$(pg exec -T -u postgres postgres psql -tAX -c \
+    "SELECT datname FROM pg_database WHERE datname LIKE 'copronome\\_${A}\\_avant\\_%'") || echec "liste des bases"
+nom_cote=$(pg exec -T -u postgres postgres psql -tAX -d "$cote" -c "SELECT nom FROM copro_copropriete") ||
+    echec "base mise de côté illisible : '$cote'"
+[ "$nom_cote" = Abimee ] || echec "base mise de côté : « $nom_cote »"
+volume_cote=$(docker volume ls -q | grep "^copronome-essai-${A}_media_avant_") || echec "fichiers mis de côté absents"
+docker volume rm "$volume_cote" >/dev/null || echec "retrait du volume mis de côté"
+
+# Retour arrière du code (README) : la version d'avant, telle que publiée,
+# démarre sur la base migrée par celle-ci et y lit les mêmes données.
+if [ -n "${COPRONOME_ESSAI_RETOUR:-}" ]; then
+    precedente=""
+    # Un commit de documentation seule n'a pas d'image : on remonte.
+    for sha in $(git rev-list --first-parent -n 15 HEAD^1); do
+        if docker pull -q "ghcr.io/jqh63/copronome:sha-$sha" >/dev/null 2>&1; then
+            precedente="ghcr.io/jqh63/copronome:sha-$sha"
+            break
+        fi
+    done
+    [ -n "$precedente" ] || echec "aucune image publiée dans les 15 versions d'avant"
+    avant_b=$(donnees $B) || echec "données de B"
+    COPRONOME_IMAGE="$precedente" instance $B up -d --no-build --wait --wait-timeout 180 ||
+        echec "la version d'avant ne démarre pas sur la base migrée : $precedente"
+    [ "$(docker inspect -f '{{.Config.Image}}' "copronome-essai-$B-app-1")" = "$precedente" ] || echec "B ne tourne pas sur $precedente"
+    [ "$(donnees $B)" = "$avant_b" ] || echec "données de B changées par le retour arrière"
+    code=$(requete "$HOTE_B" /compte/login/ -o /dev/null -w '%{http_code}')
+    [ "$code" = 200 ] || echec "version d'avant : page de connexion HTTP $code"
+    echo "retour arrière du code : $precedente sur la base migrée, OK"
+fi
 
 # Sonde de santé du cluster sous l'utilisateur postgres : aucun échec
 # d'authentification au journal après plusieurs minutes de sondes (5 s).

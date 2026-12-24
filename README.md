@@ -121,9 +121,27 @@ Routes d'écriture, une à la fois (verrou) :
 ssh <alias> registre-poser < registre.toml        # vérifié (registre verifier) avant d'être posé, 64 Kio au plus ; domaine et [mail] figés dès qu'une instance existe, aucune instance retirée (état `supprimee`)
 ssh <alias> deployer-base                         # pg_hba depuis le registre, cluster démarré, pg_hba relu
 ssh <alias> deployer-frontal                      # Caddyfile depuis le registre, frontal démarré et rechargé
-ssh <alias> deployer-instance <id>                # instance active à l'image approuvée (ghcr.io/jqh63/copronome@sha256:<digest>)
+ssh <alias> deployer-instance <id>                # instance active à l'image approuvée (ghcr.io/jqh63/copronome@sha256:<digest>) ; si l'image change, sauvegarde chiffrée d'abord, sinon rien n'est migré
+ssh <alias> importer-lots <id> [appliquer] < lots.tsv   # lots et tantièmes (`manage.py importer_lots`), 64 Kio au plus ; contrôle seul sans `appliquer` ; refusé si la base a déjà des lots
 ssh <alias> redemarrer                            # redémarrage dans 15 s, détaché, sous le verrou (une sauvegarde ou un tir en cours finit d'abord) ; refusé pendant une mise à jour apt et dans les 10 min après un démarrage ; preuve : `etat` (ligne `demarrage` différente)
 ```
+
+**Une image publiée est une image testée** : sur `main`, `image.yml` joue les tests et l'essai des conteneurs, puis publie `sha-<SHA>` seulement s'ils sont verts. Le serveur refusant un commit sans image, un commit rouge ne peut pas être mis en ligne.
+
+### Retour arrière
+
+- **Le code est mauvais, les données sont bonnes** : `git revert` par une PR, puis le chemin normal (image, pin, ack). La version d'avant tourne sur la base migrée : règle « base compatible » de `CLAUDE.md`, et la CI démarre à chaque PR l'image publiée d'avant sur la base de la nouvelle. En attendant, si l'app fait des dégâts : `etat = "suspendue"` au registre, `registre-poser`, `deployer-frontal` (page 503).
+- **Les données sont abîmées** : `deployer-instance` a copié la base et les fichiers juste avant la migration (`/srv/copronome/sauvegardes/<id>/`, les 3 plus récentes, copies quotidiennes comprises). Tout ce qui a été saisi depuis est perdu pour l'instance, mais gardé de côté.
+  1. Suspendre l'instance (ci-dessus) et installer d'abord une version saine : la version fautive rejouerait sa migration.
+  2. En root sur le serveur, clé privée de l'instance copiée dans `/dev/shm` le temps du geste :
+     ```bash
+     cd /opt/copronome/serveur/code && sudo flock -w 60 /run/lock/copronome-aiguillage \
+       python3 -E -s -m exploitation.restaurer_sur_place /srv/copronome/sauvegardes/<id>/<date> \
+       /dev/shm/cle /srv/copronome/instances/<id>/instance.env
+     sudo rm -f /dev/shm/cle
+     ```
+     Rien n'est effacé : la base et les fichiers d'avant le geste restent sous `…_avant_<date>`, à retirer à la main une fois l'instance vérifiée. Une clé ou une sauvegarde mauvaise est refusée avant tout arrêt.
+  3. `etat = "active"`, `registre-poser`, `deployer-instance <id>`, `deployer-frontal`.
 
 Route de l'app, hors verrou :
 

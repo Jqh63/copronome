@@ -14,7 +14,7 @@ import pytest
 
 DEPOT = Path(__file__).resolve().parent.parent
 AIGUILLAGE = DEPOT / "exploitation" / "serveur" / "aiguillage.sh"
-FAUX = ["docker", "logger", "uptime", "free", "df", "apt", "sha256sum", "systemctl", "systemd-run"]
+FAUX = ["docker", "logger", "uptime", "free", "df", "apt", "sha256sum", "systemctl", "systemd-run", "age"]
 ID = "i3f9a0c1d2e4b"
 DIGEST = "0123456789abcdef" * 4
 REGISTRE = f"""version = 1
@@ -48,7 +48,16 @@ def lancer(tmp_path):
         script = f'#!/bin/sh\necho "{nom} $*" >> "{cible}"\n'
         if nom == "docker":
             # `docker exec -i … psql` : garde le SQL reçu sur l'entrée standard.
-            script += f'[ "$1 $2" = "exec -i" ] && cat >> "{tmp_path / "psql"}"\nexit 0\n'
+            script += f'[ "$1 $2" = "exec -i" ] && cat >> "{tmp_path / "psql"}"\n'
+            # Réponses posées par le test : volumes, image qui tourne, image voulue.
+            script += 'case "$1 $2" in "volume ls") f=volumes ;; "image inspect") f=voulue ;;'
+            script += ' "inspect -f") echo sha256:cluster ;; "inspect --format") f=actuelle ;;'
+            script += ' "compose -f") case "$*" in *importer_lots*) f=lots.recu ;; esac ;; esac\n'
+            script += f'[ "$f" != lots.recu ] || {{ cat > "{tmp_path}/$f"; exit 0; }}\n'
+            script += f'[ -z "$f" ] || cat "{tmp_path}/$f" 2>/dev/null\nexit 0\n'
+        if nom == "age":
+            # `age -r <clé> -o <sortie>` ; échec si le fichier témoin existe.
+            script += f'cat > "$4"\n[ ! -e "{tmp_path / "age-ko"}" ]\n'
         if nom == "systemctl":
             # `is-active` : unité active seulement si le fichier témoin existe.
             script += f'[ "$1" = "is-active" ] && [ ! -e "{tmp_path / "apt-actif"}" ] && exit 3\nexit 0\n'
@@ -302,11 +311,56 @@ def test_deployer_instance_a_l_image_approuvee(lancer, registre_pose, image_appr
     assert appels[2:] == [
         "docker exec -i -u postgres copronome-postgres psql -q -d postgres",
         f"docker pull -q {image}",
+        "docker volume ls --format {{.Name}}",  # jamais démarrée : rien à sauvegarder
         f"docker compose -f {DEPOT}/compose.yaml -p copronome-{ID} --env-file {env}"
         " up -d --no-build --wait --wait-timeout 300",
     ]
     assert f"CREATE DATABASE %I OWNER %I', 'copronome_{ID}'" in (tmp_path / "psql").read_text()
     assert image in res.stdout
+
+
+@pytest.fixture
+def instance_en_service(lancer, registre_pose, image_approuvee, tmp_path):
+    lancer("deployer-base")
+    lancer(f"deployer-instance {ID}")
+    env = tmp_path / "donnees" / "instances" / ID / "instance.env"
+    env.write_text(env.read_text() + f"COPRONOME_SAUVEGARDE_DESTINATAIRE=age1{'q' * 58}\n")
+    (tmp_path / "volumes").write_text(f"autre\ncopronome-{ID}_media\n")
+    (tmp_path / "actuelle").write_text("sha256:avant\n")
+    (tmp_path / "voulue").write_text("sha256:apres\n")
+    (tmp_path / "trace").unlink()
+    return tmp_path
+
+
+def sauvegardes_de(racine):
+    dossier = racine / "donnees" / "sauvegardes" / ID
+    return sorted(p.name for p in dossier.iterdir()) if dossier.exists() else []
+
+
+def test_nouvelle_image_sauvegarde_avant_de_migrer(lancer, instance_en_service):
+    res, appels = lancer(f"deployer-instance {ID}")
+    assert res.returncode == 0, res.stderr
+    (copie,) = sauvegardes_de(instance_en_service)
+    assert not copie.endswith(".partiel")
+    rang = {m: i for i, a in enumerate(appels) for m in ("pg_dump", " up -d ") if m in a}
+    assert rang["pg_dump"] < rang[" up -d "]
+
+
+def test_sauvegarde_en_echec_rien_migre(lancer, instance_en_service):
+    (instance_en_service / "age-ko").touch()
+    res, appels = lancer(f"deployer-instance {ID}")
+    assert res.returncode == 2
+    assert "sauvegarde avant migration en échec" in res.stderr
+    assert not [a for a in appels if " up -d " in a]
+    assert sauvegardes_de(instance_en_service) == []
+
+
+def test_meme_image_sans_sauvegarde(lancer, instance_en_service):
+    (instance_en_service / "actuelle").write_text("sha256:apres\n")
+    res, appels = lancer(f"deployer-instance {ID}")
+    assert res.returncode == 0, res.stderr
+    assert not [a for a in appels if "pg_dump" in a]
+    assert [a for a in appels if " up -d " in a]
 
 
 @pytest.mark.parametrize("iid", ["i7b20e5f61a08", "iabsente0000"])  # suspendue, absente
@@ -428,6 +482,39 @@ def test_inviter_exige_l_instance(lancer):
     res, appels = lancer(f"inviter {ID}", "president@example.org president\n")
     assert res.returncode == 2
     assert "absente" in res.stderr
+    assert appels == []
+
+
+LOTS = "numero\tbatiment\ttype\tGénérale|1000\n1\tBâtiment A\tlogement\t1000\n"
+
+
+@pytest.mark.parametrize(("suite", "option"), [("", ""), (" appliquer", " --appliquer")])
+def test_importer_lots_transmet_le_tableau(lancer, instance_creee, tmp_path, suite, option):
+    res, appels = lancer(f"importer-lots {ID}{suite}", LOTS)
+    assert res.returncode == 0, res.stderr
+    assert appels == [
+        f"docker compose -f {DEPOT}/compose.yaml -p copronome-{ID} --env-file {instance_creee} "
+        f"exec -T app /app/docker/entrypoint.sh importer_lots{option}"
+    ]
+    assert (tmp_path / "lots.recu").read_text() == LOTS
+
+
+@pytest.mark.parametrize(
+    ("commande", "entree", "motif"),
+    [
+        (f"importer-lots {ID}", "", "vide"),
+        (f"importer-lots {ID}", "x" * 65537, "octets"),
+        (f"importer-lots {ID}", LOTS + "\x1b[2J", "caractères interdits"),
+        (f"importer-lots {ID} forcer", LOTS, "attendu"),
+        (f"importer-lots {ID} appliquer encore", LOTS, "trop d'arguments"),
+        ("importer-lots", LOTS, "identifiant"),
+        ("importer-lots iabsente0000", LOTS, "absente"),
+    ],
+)
+def test_importer_lots_refuse_sans_appel(lancer, instance_creee, commande, entree, motif):
+    res, appels = lancer(commande, entree)
+    assert res.returncode == 2
+    assert motif in res.stderr
     assert appels == []
 
 
