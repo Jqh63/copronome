@@ -44,6 +44,8 @@ rappels)
             echo "$(date -Iseconds) rappels : passe terminée"
         else
             echo "$(date -Iseconds) rappels : ECHEC de la passe :$echec" >&2
+            # shellcheck disable=SC2086 # un argument par tâche en échec
+            python manage.py alerter_echec $echec || :
         fi
         sleep "$intervalle"
     done

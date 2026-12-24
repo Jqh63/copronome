@@ -253,7 +253,11 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "filters": {"masque_jetons": {"()": "copronome.journal.MasqueJetons"}},
-    "handlers": {"console": {"class": "logging.StreamHandler", "filters": ["masque_jetons"]}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "filters": ["masque_jetons"]},
+        "alerte": {"class": "copronome.alerte.AlerteErreur", "level": "ERROR"},
+    },
+    "loggers": {"django.request": {"handlers": ["alerte"]}},
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "INFO")},
 }
 
