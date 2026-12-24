@@ -393,6 +393,9 @@ def voter(request, pk):
             else "Cette résolution n'est pas à voter maintenant.",
         )
         return redirect("ag:detail", pk=resolution.assemblee_id)
+    if tour == 1 and resolution.a_completer:
+        messages.error(request, seance.TRAME_A_COMPLETER)
+        return redirect("ag:modifier_resolution", pk=resolution.pk)
     form = VoteForm(
         request.POST or None,
         participants=participants,

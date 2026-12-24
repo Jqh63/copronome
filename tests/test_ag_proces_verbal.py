@@ -256,3 +256,19 @@ def test_matrice_role_proces_verbal(client, tenue, role, lecture, ecriture):
         ("rouvrir", tenue.pk),
     ):
         assert client.post(reverse(f"ag:{nom}", args=[pk]), {"motif": "x"}).status_code == ecriture, nom
+
+
+def test_une_trame_a_completer_ne_se_vote_pas(tenue, president):
+    """Sinon « désigne … en qualité de syndic » finirait au procès-verbal clos."""
+    trame = _resolution(tenue, "Syndic", majorite=M.ARTICLE_24)
+    Resolution.objects.filter(pk=trame.pk).update(texte="L'assemblée désigne … syndic.")
+    trame.refresh_from_db()
+    pks = {v.pk: Sens.POUR for v in tenue.votants.all() if v.participe}
+    with pytest.raises(ValidationError, match="« … »"):
+        seance.enregistrer_vote(trame, pks, None)
+    page = president.get(reverse("ag:voter", args=[trame.pk]), follow=True)
+    assert page.redirect_chain[-1][0] == reverse("ag:modifier_resolution", args=[trame.pk])
+    assert "« … »" in page.content.decode()
+    Resolution.objects.filter(pk=trame.pk).update(texte="L'assemblée désigne Syndic Démo syndic.")
+    trame.refresh_from_db()
+    assert seance.enregistrer_vote(trame, pks, None).adoptee
