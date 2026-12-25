@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titre %}Retirer un accès — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'membres:liste' %}">← Retour aux membres</a>{% endblock %}
+{% block contenu %}
+<h1>Retirer un accès</h1>
+<p><strong>{{ affectation.utilisateur.email }}</strong> ne sera plus : {{ affectation.get_role_display }} ({{ affectation.batiment|default:"toute la copropriété" }}).</p>
+<p>L'effet est immédiat, même si la personne est connectée. Ce qu'elle a écrit reste. Vous pourrez la réinviter.</p>
+<form method="post">{% csrf_token %}<button type="submit">Retirer cet accès</button></form>
+<p><a class="bouton second" href="{% url 'membres:liste' %}">Annuler</a></p>
+{% endblock %}

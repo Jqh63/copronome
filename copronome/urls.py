@@ -26,6 +26,7 @@ urlpatterns = [
     path("agenda/", include("agenda.urls")),
     path("journal/", include("audit.urls")),
     path("invitation/", include("acces.urls")),
+    path("membres/", include("acces.urls_membres")),
     path("compte/", include("allauth.urls")),
     path("admin/", admin.site.urls),
 ]

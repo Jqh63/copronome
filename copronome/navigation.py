@@ -21,6 +21,7 @@ ENTREES = (
     ("Eau", "eau:liste"),
     ("Journal", "audit:journal"),
     ("Copropriété", "identite"),
+    ("Membres", "membres:liste"),
 )
 
 
@@ -37,6 +38,7 @@ TUILES = {
     "eau:liste": ("Relevés d'eau", "Saisir ou consulter un compteur", "≈"),
     "lots": ("Lots et copropriétaires", "Qui possède quoi, tantièmes", "⌂"),
     "audit:journal": ("Journal des actions", "Qui a fait quoi, et quand", "☰"),
+    "membres:liste": ("Membres et accès", "Inviter quelqu'un, retirer un accès", "＋"),
     "identite": ("Fiche de la copropriété", "Nom, adresse, immatriculation", "ⓘ"),
 }
 

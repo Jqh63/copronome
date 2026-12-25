@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titre %}Membres — {{ nom_instance }}{% endblock %}
+{% block contenu %}
+<h1>Membres et accès</h1>
+<p class="explication">Les personnes qui peuvent se connecter, et ce que chacune peut faire. Chaque changement est inscrit au journal.</p>
+{% if roles_geres %}<p><a class="bouton" href="{% url 'membres:inviter' %}">Inviter quelqu'un</a></p>{% endif %}
+<h2>Accès ouverts</h2>
+<ul class="liste-courte">
+  {% for a in affectations %}
+  <li><strong>{{ a.utilisateur.email }}</strong>
+    <span class="meta">{{ a.get_role_display }} · {{ a.batiment|default:"Toute la copropriété" }} · {% if a.utilisateur.last_login %}dernière connexion le {{ a.utilisateur.last_login|date:"d/m/Y" }}{% else %}jamais connecté{% endif %}</span>
+    {% if a.role in roles_geres %}<a class="bouton second" href="{% url 'membres:retirer' a.pk %}">Retirer cet accès<span class="lecteur-ecran"> à {{ a.utilisateur.email }} ({{ a.get_role_display }})</span></a>{% endif %}</li>
+  {% empty %}
+  <li>Aucun accès ouvert.</li>
+  {% endfor %}
+</ul>
+<h2>Invitations en attente</h2>
+{% if invitations %}
+<p class="meta">Renvoyer une invitation remplace le lien précédent.</p>
+<ul class="liste-courte">
+  {% for i in invitations %}
+  <li><strong>{{ i.email }}</strong>
+    <span class="meta">{{ i.get_role_display }} · {{ i.batiment|default:"Toute la copropriété" }} · lien valable jusqu'au {{ i.expire_le|date:"d/m/Y" }}</span>
+    {% if i.role in roles_geres %}
+    <div class="actions">
+      <form method="post" action="{% url 'membres:renvoyer' i.pk %}">{% csrf_token %}<button type="submit" class="second">Renvoyer<span class="lecteur-ecran"> l'invitation de {{ i.email }}</span></button></form>
+      <form method="post" action="{% url 'membres:annuler' i.pk %}">{% csrf_token %}<button type="submit" class="second">Annuler<span class="lecteur-ecran"> l'invitation de {{ i.email }}</span></button></form>
+    </div>
+    {% endif %}</li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>Aucune invitation en attente.</p>
+{% endif %}
+{% endblock %}
