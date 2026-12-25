@@ -153,6 +153,7 @@ def changer_visibilite(request, pk):
     form = VisibiliteForm(
         request.POST or None,
         visibilites=visibilites_lisibles(request.user),
+        categorie=document.categorie,
         initial={"visibilite": document.visibilite},
     )
     if request.method == "POST" and form.is_valid():

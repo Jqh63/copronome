@@ -5,6 +5,7 @@ from django.conf import settings
 from django.db import models
 from django.template.defaultfilters import filesizeformat
 
+from acces.droits import visibilite_permise
 from documents.metadonnees import sans_metadonnees
 from documents.models import Document, Visibilite, empreinte_sha256, volume_occupe
 from documents.validation import detecter_type
@@ -29,6 +30,9 @@ def renseigner_fichier(document, fichier, type_mime):
     document.empreinte = empreinte_sha256(fichier)
     document.nom_origine = os.path.basename(fichier.name)[:200]
     document.fichier = fichier  # renommé par upload_to (nom aléatoire)
+
+
+RESERVE_AU_CONSEIL = "Cette catégorie est réservée au conseil syndical par la loi : elle nomme des personnes."
 
 
 class DocumentForm(forms.ModelForm):
@@ -60,6 +64,12 @@ class DocumentForm(forms.ModelForm):
                 pk__in=batiments_visibles
             )
             self.fields["batiment"].required = True
+
+    def clean(self):
+        donnees = super().clean()
+        if not visibilite_permise(donnees.get("categorie"), donnees.get("visibilite")):
+            self.add_error("visibilite", RESERVE_AU_CONSEIL)
+        return donnees
 
     def clean_fichier(self):
         fichier = self.cleaned_data["fichier"]
@@ -101,9 +111,16 @@ class RemplacementForm(forms.Form):
 class VisibiliteForm(forms.Form):
     visibilite = forms.ChoiceField(label="Visible par", widget=forms.RadioSelect)
 
-    def __init__(self, *args, visibilites, **kwargs):
+    def __init__(self, *args, visibilites, categorie, **kwargs):
         super().__init__(*args, **kwargs)
+        self.categorie = categorie
         self.fields["visibilite"].choices = [(v, lib) for v, lib in Visibilite.choices if v in visibilites]
+
+    def clean_visibilite(self):
+        visibilite = self.cleaned_data["visibilite"]
+        if not visibilite_permise(self.categorie, visibilite):
+            raise forms.ValidationError(RESERVE_AU_CONSEIL)
+        return visibilite
 
 
 class RaisonRetrait(models.TextChoices):
