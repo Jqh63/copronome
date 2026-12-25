@@ -32,7 +32,9 @@ cat >"$t/bin/docker" <<FIN
 #!/usr/bin/env bash
 [ "\$1" != pull ] || exit 0
 [ -z "\${COPRONOME_ESSAI_IMAGE:-}" ] || export COPRONOME_ESSAI_IMAGE=$LOCALE
-exec "$vrai" "\${@/#$FICTIVE/$LOCALE}"
+args=()
+for a in "\$@"; do [ "\$a" != "$FICTIVE" ] || a="$LOCALE"; args+=("\$a"); done
+exec "$vrai" "\${args[@]}"
 FIN
 chmod 755 "$t/bin/docker"
 route() {
