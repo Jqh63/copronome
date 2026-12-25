@@ -144,6 +144,10 @@ def test_resolution_type_sourcee_et_valide(ag, type_):
         ("travaux-amelioration", "25"),  # art. 25 n
         ("delegation-cs", "25"),  # art. 25 a
         ("reglement", "26"),  # art. 26 b
+        ("fonds-travaux", "24"),  # art. 14-2-1 I et 24 I
+        ("fonds-travaux-superieur", "25"),  # art. 14-2-1 I, dernier alinéa
+        ("assurance-rc", "24"),  # art. 18 I
+        ("assurance-rc-cs", "24"),  # art. 21-4 et 24 I
     ],
 )
 def test_majorite_des_resolutions_types(code, majorite):
