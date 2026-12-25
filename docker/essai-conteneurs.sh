@@ -227,8 +227,10 @@ instance $A exec -T app python -c "open('/srv/media/$temoin.txt', 'w').write('$t
 instance $A exec -T app python manage.py copropriete --nom "Essai A" --commune Exempleville --code-insee 99998 \
     >/dev/null || echec "identité de A"
 # Empreinte des données d'une instance : comparée après restauration.
+# `--no-imports` : sinon Django affiche le nombre de modèles importés, qui change
+# d'une version à l'autre sans que les données aient bougé.
 donnees() {
-    instance "$1" exec -T app python manage.py shell <<'PY'
+    instance "$1" exec -T app python manage.py shell --no-imports <<'PY'
 from django.db import connection
 with connection.cursor() as c:
     c.execute("SELECT nom FROM copro_copropriete")

@@ -13,7 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from ag import seance
-from ag.models import AssembleeGenerale, Votant, Vote, verrouiller
+from ag.models import AssembleeGenerale, Envoi, Votant, Vote, verrouiller
 from audit.models import Action, journaliser
 
 # Décret, art. 17, al. 1 : signé en fin de séance ou dans les huit jours
@@ -102,7 +102,13 @@ def limite_correction(assemblee):
 
 
 def peut_rouvrir(assemblee):
-    return bool(assemblee.close_le) and timezone.localdate() <= limite_correction(assemblee)
+    """Un procès-verbal déjà envoyé ne change plus : il ferait courir le délai
+    de contestation sur un autre texte que celui reçu."""
+    return (
+        bool(assemblee.close_le)
+        and timezone.localdate() <= limite_correction(assemblee)
+        and not assemblee.envois.filter(nature=Envoi.Nature.PROCES_VERBAL).exists()
+    )
 
 
 @transaction.atomic

@@ -67,7 +67,7 @@ def ouvrir_feuille(assemblee, cle, acteur):
         voix = groupe["voix"]
         if 2 * voix > total:
             voix = total - voix  # loi, art. 22 I, al. 2 : ramené aux voix de tous les autres
-        Votant.objects.create(
+        votant = Votant.objects.create(
             assemblee=assemblee,
             nom=" et ".join(str(p) for p in personnes)[:500],
             adresse="\n".join(dict.fromkeys(p.adresse_postale for p in personnes if p.adresse_postale)),
@@ -75,6 +75,7 @@ def ouvrir_feuille(assemblee, cle, acteur):
             voix=voix,
             cotitulaires=len(personnes) > 1,
         )
+        votant.personnes.set(personnes)
     assemblee.cle_voix = cle
     assemblee.save(update_fields=["cle_voix"])
     journaliser(Action.AG_FEUILLE_OUVERTE, acteur, assemblee, cle=cle.nom, votants=len(groupes))

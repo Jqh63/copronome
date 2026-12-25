@@ -133,7 +133,10 @@ def annuler_dernier(lot, date, acteur):
 def supprimable(personne):
     """Une fiche créée par erreur, sans aucun lien : les autres relèvent de la purge."""
     return not (
-        personne.detentions.exists() or personne.occupations.exists() or personne.affectation_set.exists()
+        personne.detentions.exists()
+        or personne.occupations.exists()
+        or personne.affectation_set.exists()
+        or personne.envois_ag.exists()
     )
 
 
@@ -141,6 +144,8 @@ def supprimable(personne):
 def supprimer(personne, acteur):
     personne = Personne.objects.select_for_update().get(pk=personne.pk)
     if not supprimable(personne):
-        raise ValidationError("Cette personne a ou a eu un lot, ou un compte : sa fiche se garde.")
+        raise ValidationError(
+            "Cette personne a ou a eu un lot, un compte ou un courrier d'assemblée : sa fiche se garde."
+        )
     journaliser(Action.PERSONNE_SUPPRIMEE, acteur=acteur, personne=personne.pk)
     personne.delete()

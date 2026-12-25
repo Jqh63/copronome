@@ -6,6 +6,9 @@ date : loi n° 65-557 du 10 juillet 1965 (« loi ») et décret n° 67-223 du
 projet de résolution proposé est une trame à compléter (« … »), le règlement
 de copropriété peut ajouter ses propres exigences.
 
+Fonds de travaux et assurances : loi, art. 9-1, 14-2-1, 18 I et 21-4, lus le
+2026-12-25.
+
 - majorité de principe : loi, art. 24 I (voix exprimées) ;
 - majorité de tous les copropriétaires : loi, art. 25 ;
 - deux tiers des voix et majorité des membres : loi, art. 26 ;
@@ -101,6 +104,51 @@ RESOLUTIONS_TYPES = (
         "Loi du 10 juillet 1965, art. 14-1 I et 24 I",
         "L'assemblée générale vote le budget prévisionnel de l'exercice du … au …, d'un montant de … €.",
         "Projet de budget et comparatif du dernier budget voté (décret, art. 11 I 2°)",
+    ),
+    ResolutionType(
+        "fonds-travaux",
+        "Cotisation annuelle au fonds de travaux, au minimum légal",
+        # Art. 14-2-1 I : la cotisation est obligatoire et aucune majorité propre
+        # n'y est écrite pour le minimum, donc celle de l'art. 24 I.
+        Majorite.ARTICLE_24,
+        "Loi du 10 juillet 1965, art. 14-2-1 I et 24 I (obligatoire dix ans après la réception des travaux "
+        "de construction ; au moins 5 % du budget prévisionnel et, si un plan pluriannuel de travaux est "
+        "adopté, au moins 2,5 % du montant de ses travaux)",
+        "L'assemblée générale fixe la cotisation annuelle au fonds de travaux de l'exercice du … au … "
+        "à … €, soit … % du budget prévisionnel, versée selon les mêmes modalités que les provisions "
+        "de ce budget.",
+    ),
+    ResolutionType(
+        "fonds-travaux-superieur",
+        "Cotisation annuelle au fonds de travaux, au-dessus du minimum légal",
+        Majorite.ARTICLE_25,
+        "Loi du 10 juillet 1965, art. 14-2-1 I, dernier alinéa (majorité des voix de tous les "
+        "copropriétaires pour un montant supérieur au minimum)",
+        "L'assemblée générale décide de porter la cotisation annuelle au fonds de travaux de l'exercice "
+        "du … au … à … €, montant supérieur au minimum légal de … €, versée selon les mêmes modalités "
+        "que les provisions du budget prévisionnel.",
+    ),
+    ResolutionType(
+        "assurance-rc",
+        "Assurance de responsabilité civile du syndicat",
+        Majorite.ARTICLE_24,
+        "Loi du 10 juillet 1965, art. 18 I et 9-1 (assurance obligatoire ; si l'assemblée refuse, le syndic "
+        "peut la souscrire pour le compte du syndicat)",
+        "L'assemblée générale décide de souscrire auprès de … un contrat d'assurance contre les risques de "
+        "responsabilité civile dont le syndicat doit répondre, à compter du …, pour une prime annuelle "
+        "de … €.",
+        "Conditions essentielles du contrat ou de chacun des contrats en concurrence (décret, art. 11 I 3°)",
+    ),
+    ResolutionType(
+        "assurance-rc-cs",
+        "Assurance de responsabilité civile des membres du conseil syndical",
+        # Art. 21-4 : souscription obligatoire, sans majorité propre ; c'est
+        # l'approbation d'un contrat, donc l'art. 24 I.
+        Majorite.ARTICLE_24,
+        "Loi du 10 juillet 1965, art. 21-4 (assurance obligatoire pour chacun des membres) et 24 I",
+        "L'assemblée générale approuve la souscription auprès de … d'une assurance de responsabilité civile "
+        "pour chacun des membres du conseil syndical, à compter du …, pour une prime annuelle de … €.",
+        "Conditions essentielles du contrat ou de chacun des contrats en concurrence (décret, art. 11 I 3°)",
     ),
     ResolutionType(
         "contrat",

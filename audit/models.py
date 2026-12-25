@@ -47,6 +47,9 @@ class Action(models.TextChoices):
     AG_RETRAIT = "ag_retrait", "Résolution d'AG retirée ou remise au vote"
     AG_CLOTUREE = "ag_cloturee", "Assemblée générale clôturée"
     AG_ROUVERTE = "ag_rouverte", "Assemblée générale rouverte"
+    AG_ENVOIS_NOTES = "ag_envois_notes", "Envois d'AG notés"
+    AG_ENVOI_MODIFIE = "ag_envoi_modifie", "Envoi d'AG modifié"
+    AG_ENVOI_EFFACE = "ag_envoi_efface", "Envoi d'AG effacé"
 
 
 class JournalAuditQuerySet(models.QuerySet):

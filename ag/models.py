@@ -13,7 +13,8 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import F, Q
 
-from copro.models import CleRepartition
+from copro.models import CleRepartition, Personne
+from documents.models import Document
 from echeances.models import BORNES_DATE
 
 
@@ -227,6 +228,9 @@ class Votant(models.Model):
         CORRESPONDANCE = "correspondance", "Vote par correspondance"
 
     assemblee = models.ForeignKey(AssembleeGenerale, on_delete=models.CASCADE, related_name="votants")
+    # Fiches des titulaires, pour leur notifier le procès-verbal. Le nom et
+    # l'adresse imprimés restent la copie figée ci-dessous.
+    personnes = models.ManyToManyField(Personne, related_name="+", blank=True, editable=False)
     nom = models.CharField(max_length=500)
     adresse = models.TextField(blank=True)
     lots = models.TextField()
@@ -299,6 +303,61 @@ class Vote(models.Model):
 
     def __str__(self):
         return f"{self.votant} : {self.get_sens_display().lower()}"
+
+
+class Envoi(models.Model):
+    """Envoi de la convocation ou du procès-verbal à une personne (règles :
+    `ag.envois`). Le nom n'est pas recopié : la purge l'efface sur la fiche."""
+
+    class Nature(models.TextChoices):
+        CONVOCATION = "convocation", "Convocation"
+        PROCES_VERBAL = "proces-verbal", "Procès-verbal"
+
+    class Moyen(models.TextChoices):
+        ELECTRONIQUE = "electronique", "Recommandé électronique"
+        POSTAL = "postal", "Recommandé papier avec avis de réception"
+        MAIN_PROPRE = "main_propre", "Remise en main propre contre signature"
+
+    assemblee = models.ForeignKey(AssembleeGenerale, on_delete=models.PROTECT, related_name="envois")
+    nature = models.CharField(max_length=15, choices=Nature.choices, editable=False)
+    personne = models.ForeignKey(Personne, on_delete=models.PROTECT, related_name="envois_ag", editable=False)
+    moyen = models.CharField(max_length=15, choices=Moyen.choices)
+    envoye_le = models.DateField("envoyé le", validators=BORNES_DATE)
+    notifie_le = models.DateField(
+        "présenté le",
+        null=True,
+        blank=True,
+        validators=BORNES_DATE,
+        help_text="La date qui compte : première présentation du recommandé papier, ou avis électronique "
+        "transmis au destinataire. Vide si vous ne la connaissez pas encore",
+    )
+    reference = models.CharField(
+        "numéro d'envoi", max_length=100, blank=True, help_text="Numéro du recommandé, s'il y en a un"
+    )
+    preuve = models.ForeignKey(
+        Document,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+        help_text="Avis de réception, justificatif ou feuille signée, déposé dans Documents",
+    )
+
+    class Meta:
+        ordering = ["personne__nom", "personne__prenom", "pk"]
+        verbose_name = "envoi"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["assemblee", "nature", "personne"], name="envoi_unique_par_personne"
+            ),
+            models.CheckConstraint(
+                condition=Q(notifie_le__isnull=True) | Q(notifie_le__gte=F("envoye_le")),
+                name="envoi_presente_apres_depart",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_nature_display()}, fiche n° {self.personne_id}"
 
 
 class AssembleeClose(ValidationError):
