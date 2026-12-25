@@ -1,7 +1,8 @@
 from django import forms
 from django.contrib.auth.password_validation import validate_password
 
-from copro.models import Batiment
+from acces.models import Role
+from copro.models import Batiment, Detention, Personne
 
 
 class InvitationForm(forms.Form):
@@ -14,9 +15,29 @@ class InvitationForm(forms.Form):
         empty_label="Toute la copropriété",
     )
 
+    personne = forms.ModelChoiceField(
+        label="Fiche du copropriétaire",
+        queryset=Personne.objects.none(),
+        required=False,
+        empty_label="—",
+        help_text="Seulement pour inviter un copropriétaire. Son accès se ferme quand il n'a plus de lot.",
+    )
+
     def __init__(self, *args, roles, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["personne"].queryset = Personne.objects.filter(
+            pk__in=Detention.objects.actives().values("personne")
+        )
         self.fields["role"].choices = [(r.value, r.label) for r in roles]
+
+    def clean(self):
+        donnees = super().clean()
+        est_coproprietaire = donnees.get("role") == Role.COPROPRIETAIRE
+        if est_coproprietaire and not donnees.get("personne") and "personne" not in self.errors:
+            self.add_error("personne", "Choisissez la fiche de ce copropriétaire.")
+        if donnees.get("personne") and not est_coproprietaire:
+            self.add_error("personne", "La fiche ne sert que pour le rôle « Copropriétaire ».")
+        return donnees
 
 
 class AcceptationInvitationForm(forms.Form):

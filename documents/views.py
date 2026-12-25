@@ -47,7 +47,12 @@ def liste(request):
     return render(
         request,
         "documents/liste.html",
-        {"documents": documents, "categorie": categorie, "categories": Categorie.choices},
+        {
+            "documents": documents,
+            "categorie": categorie,
+            "categories": Categorie.choices,
+            "peut_deposer": peut(request.user, ECRIRE, "documents"),
+        },
     )
 
 

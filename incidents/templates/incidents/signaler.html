@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titre %}Signaler un problème — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'signalements:liste' %}">← Retour à mes signalements</a>{% endblock %}
+{% block contenu %}
+<h1>Signaler un problème</h1>
+<p class="explication">Décrivez ce que vous avez constaté. Ceux qui gèrent la copropriété verront votre signalement et le suivront ; votre nom n'apparaît pas sur la fiche. Ne nommez personne.</p>
+<form method="post" class="signalement" enctype="multipart/form-data">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% include "incidents/champ.html" with champ=form.titre %}
+  {% include "incidents/champ.html" with champ=form.partie_commune %}
+  <p class="avertissement">Fuite en cours, danger, personne bloquée ? Choisissez « Urgent », puis prévenez aussi le syndic par téléphone.</p>
+  {% include "incidents/champ.html" with champ=form.priorite %}
+  {% include "incidents/champ.html" with champ=form.photo %}
+  <details class="plus"{% if form.description.errors or form.batiment.errors %} open{% endif %}>
+    <summary>Plus de précisions (facultatif)</summary>
+    {% include "incidents/champ.html" with champ=form.description %}
+    {% include "incidents/champ.html" with champ=form.batiment %}
+  </details>
+  <button type="submit">Envoyer le signalement</button>
+</form>
+{% endblock %}

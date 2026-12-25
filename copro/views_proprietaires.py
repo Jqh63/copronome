@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from acces.droits import ECRIRE, LIRE, exige, peut
+from acces.membres import roles_geres
 from audit.models import Action, journaliser
 from copro import import_proprietaires, proprietaires
 from copro.forms_proprietaires import (
@@ -157,6 +158,7 @@ def personne(request, pk):
             "detentions": fiche.detentions.select_related("lot__batiment"),
             "modifiable": peut(request.user, ECRIRE, "personnes"),
             "supprimable": proprietaires.supprimable(fiche),
+            "invitable": bool(roles_geres(request.user)) and fiche.detentions.actives().exists(),
         },
     )
 

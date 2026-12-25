@@ -126,7 +126,7 @@ def test_second_facteur_ajoute_et_retire():
 
 def test_invitation_creee_puis_acceptee_sans_jeton_au_journal(client):
     admin = _compte("admin@example.org", Role.ADMIN)
-    invitation, jeton = Invitation.creer("nouveau@example.org", Role.COPROPRIETAIRE, creee_par=admin)
+    invitation, jeton = Invitation.creer("nouveau@example.org", Role.CONTROLEUR, creee_par=admin)
     reponse = client.post(
         reverse("accepter_invitation", args=[jeton]),
         {"mot_de_passe": "Un-mot-de-passe-long-2026", "confirmation": "Un-mot-de-passe-long-2026"},

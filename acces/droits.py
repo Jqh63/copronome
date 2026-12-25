@@ -80,7 +80,7 @@ DROITS = {
     # l'immeuble et carnet d'entretien, loi n° 65-557, art. 18 I), plus ses
     # propres signalements. Ni les problèmes des autres (ils nomment des
     # voisins), ni les fiches des personnes, ni l'agenda du conseil. S'y ajoute
-    # la condition de `_en_vigueur` : posséder un lot aujourd'hui.
+    # la condition de `en_vigueur` : posséder un lot aujourd'hui.
     Role.COPROPRIETAIRE: {"documents": {LIRE}, "carnet": {LIRE}, "signalements": {LIRE, ECRIRE}},
 }
 
@@ -120,7 +120,7 @@ def _le_sien(utilisateur, domaine, objet):
     return domaine != "signalements" or objet is None or objet.signale_par_id == utilisateur.pk
 
 
-def _en_vigueur(affectation):
+def en_vigueur(affectation):
     """L'accès d'un copropriétaire suit la propriété : sans fiche, ou une fois
     son dernier lot vendu, il ne donne plus rien, sans geste de personne."""
     if affectation.role != Role.COPROPRIETAIRE:
@@ -141,7 +141,7 @@ def _dans_le_perimetre(affectation, objet):
 def _accorde(affectation, action, domaine):
     if domaine in DOMAINES_COPRO_ENTIERE and affectation.batiment_id is not None:
         return False
-    return action in DROITS[affectation.role].get(domaine, ()) and _en_vigueur(affectation)
+    return action in DROITS[affectation.role].get(domaine, ()) and en_vigueur(affectation)
 
 
 def peut(utilisateur, action, domaine, objet=None):

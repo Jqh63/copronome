@@ -14,6 +14,7 @@ from copronome.navigation import ENTREES
 from echeances.models import Echeance
 from incidents.models import Incident
 from tests.test_acces import _compte
+from tests.test_droits_coproprietaire import coproprietaire
 
 pytestmark = pytest.mark.django_db
 
@@ -36,6 +37,8 @@ def _messages(reponse):
 
 @pytest.mark.parametrize("nom", [nom for _, nom in ENTREES])
 def test_chaque_page_du_menu_a_un_retour_et_une_explication(president, nom):
+    if nom.startswith("signalements:"):  # rubrique du seul rôle copropriétaire
+        president.force_login(coproprietaire())
     page = president.get(reverse(nom)).content.decode()
     assert 'class="retour"' in page and "← Retour" in page
     assert 'class="explication"' in page

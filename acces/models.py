@@ -63,6 +63,10 @@ class Affectation(models.Model):
         ]
 
     def __str__(self):
+        # Repris au journal d'audit, en ajout seul : pour un copropriétaire, un
+        # numéro de fiche et jamais son adresse, que la purge doit pouvoir effacer.
+        if self.role == Role.COPROPRIETAIRE:
+            return f"Copropriétaire, fiche n° {self.personne_id}"
         return f"{self.utilisateur} — {self.get_role_display()} ({self.batiment or 'toute la copropriété'})"
 
 
@@ -79,6 +83,8 @@ class Invitation(models.Model):
     email = models.EmailField()
     role = models.CharField(max_length=20, choices=Role.choices)
     batiment = models.ForeignKey(Batiment, null=True, blank=True, on_delete=models.PROTECT)
+    # Copropriétaire invité : sa fiche, dont dépend son accès (acces.droits).
+    personne = models.ForeignKey(Personne, null=True, blank=True, on_delete=models.SET_NULL)
     empreinte_jeton = models.CharField(max_length=64, unique=True, editable=False)
     expire_le = models.DateTimeField(editable=False)
     creee_par = models.ForeignKey(
@@ -92,11 +98,13 @@ class Invitation(models.Model):
         ordering = ["-creee_le"]
 
     def __str__(self):
+        if self.role == Role.COPROPRIETAIRE:  # même raison que pour l'affectation
+            return f"Copropriétaire, fiche n° {self.personne_id}"
         return f"{self.email} — {self.get_role_display()}"
 
     @classmethod
     @transaction.atomic
-    def creer(cls, email, role, batiment=None, creee_par=None):
+    def creer(cls, email, role, batiment=None, creee_par=None, personne=None):
         """Crée l'invitation et renvoie (invitation, jeton en clair) ; le
         jeton n'est plus récupérable ensuite."""
         jeton = secrets.token_urlsafe(32)
@@ -104,6 +112,7 @@ class Invitation(models.Model):
             email=email.strip().lower(),
             role=role,
             batiment=batiment,
+            personne=personne,
             creee_par=creee_par,
             empreinte_jeton=empreinte(jeton),
             expire_le=timezone.now() + cls.DUREE,

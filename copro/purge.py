@@ -14,16 +14,20 @@ Lu sur Légifrance le 2026-11-27.
 
 L'effacement anonymise la fiche au lieu de la supprimer : l'historique des
 lots (qui a détenu quoi, quand) garde ses dates, sans nom ni coordonnées.
-Une personne liée à un compte actif n'est jamais effacée (signalée à part).
+Le compte qui n'a servi qu'à son accès de copropriétaire, éteint depuis la vente,
+part avec elle ; une personne liée à un autre compte actif (membre du conseil
+syndical…) n'est jamais effacée (signalée à part).
 
 Hors purge : les noms et adresses des feuilles de présence d'AG (`ag.Votant`),
 copie figée gardée sans limite comme le procès-verbal, dont la feuille est une
 annexe (décret n° 67-223, art. 17 et 33, lus sur Légifrance le 2026-12-23).
 """
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
+from acces.models import Affectation, Invitation, Role
 from audit.models import Action, journaliser
 from copro.models import Personne
 
@@ -48,8 +52,26 @@ def fin_du_dernier_lien(personne, aujourdhui):
     return max(fins, default=None)
 
 
+def comptes_de_coproprietaire(personne):
+    """Comptes qui n'ont d'autre accès que celui de cette personne, copropriétaire."""
+    autres = Affectation.objects.exclude(role=Role.COPROPRIETAIRE, personne=personne)
+    return (
+        get_user_model()
+        .objects.filter(
+            pk__in=personne.affectation_set.filter(role=Role.COPROPRIETAIRE).values("utilisateur"),
+            is_superuser=False,
+            is_staff=False,
+        )
+        .exclude(pk__in=autres.values("utilisateur"))
+    )
+
+
 def a_compte_actif(personne):
-    return personne.affectation_set.filter(utilisateur__is_active=True).exists()
+    return (
+        personne.affectation_set.filter(utilisateur__is_active=True)
+        .exclude(utilisateur__in=comptes_de_coproprietaire(personne))
+        .exists()
+    )
 
 
 def candidates(aujourdhui=None):
@@ -68,6 +90,9 @@ def candidates(aujourdhui=None):
 
 @transaction.atomic
 def effacer(personne, fin, aujourdhui):
+    # Les signalements et le journal restent, sans lien vers le compte.
+    comptes_de_coproprietaire(personne).delete()
+    Invitation.objects.filter(personne=personne).delete()
     personne.nom = "Personne effacée"
     personne.prenom = ""
     personne.email = ""

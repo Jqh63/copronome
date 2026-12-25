@@ -30,6 +30,12 @@ from tests.test_acces import MODULES_APP, _compte, _routes
 
 pytestmark = pytest.mark.django_db
 
+
+@pytest.fixture(autouse=True)
+def media(settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+
+
 HIER = datetime.timedelta(days=1)
 
 
@@ -73,6 +79,10 @@ VUES_OUVERTES = {
     "carnet/",
     "documents/",
     "documents/<int:pk>/fichier/",
+    "signalements/",
+    "signalements/<int:pk>/",
+    "signalements/<int:pk>/photo/",
+    "signalements/nouveau/",
 }
 
 

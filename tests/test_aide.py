@@ -13,6 +13,7 @@ from acces.models import Role
 from copronome.lexique import MOTS, PAR_ANCRE
 from copronome.navigation import ENTREES
 from tests.test_acces import _compte
+from tests.test_droits_coproprietaire import coproprietaire
 
 pytestmark = pytest.mark.django_db
 
@@ -47,6 +48,8 @@ def test_ancienne_adresse_du_lexique_redirige_vers_l_aide(client):
 
 @pytest.mark.parametrize("nom", [nom for _, nom in ENTREES])
 def test_chaque_page_du_menu_sans_mots_utiles_et_avec_l_aide_au_menu(president, nom):
+    if nom.startswith("signalements:"):  # rubrique du seul rôle copropriétaire
+        president.force_login(coproprietaire())
     page = president.get(reverse(nom)).content.decode()
     assert "Mots utiles" not in page and 'class="bulle"' not in page
     assert page.count(f'href="{reverse("aide")}"') >= 2  # barre et menu repliable

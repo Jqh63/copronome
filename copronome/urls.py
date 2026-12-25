@@ -22,6 +22,7 @@ urlpatterns = [
     path("proprietaires/", include("copro.urls_proprietaires")),
     path("copropriete/", copro_views.identite, name="identite"),
     path("incidents/", include("incidents.urls")),
+    path("signalements/", include("incidents.urls_signalements")),
     path("documents/", include("documents.urls")),
     path("echeances/", include("echeances.urls")),
     path("carnet/", vues_carnet.page, name="carnet"),
