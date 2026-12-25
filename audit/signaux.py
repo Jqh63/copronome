@@ -6,6 +6,7 @@ elles se font : le journal se lit dans le code qui agit.
 
 from allauth.account import signals as compte
 from allauth.mfa import signals as mfa
+from django.contrib.auth import get_user_model
 from django.contrib.auth import signals as auth
 from django.dispatch import receiver
 
@@ -26,6 +27,11 @@ def _deconnexion(sender, request, user, **kwargs):
 def _connexion_echec(sender, credentials, request=None, **kwargs):
     # Django a déjà masqué le mot de passe ; on ne garde que l'identifiant tenté.
     tente = credentials.get("email") or credentials.get("username") or ""
+    # Compte connu : son nom interne, qui pour un copropriétaire n'est pas son
+    # adresse (le journal, en ajout seul, échapperait à la purge).
+    connu = get_user_model().objects.filter(email__iexact=str(tente)).first() if tente else None
+    if connu is not None:
+        tente = connu.get_username()
     journaliser(Action.CONNEXION_ECHEC, acteur_nom=str(tente))
 
 

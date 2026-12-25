@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titre %}Documents — {{ nom_instance }}{% endblock %}
 {% block contenu %}
-<div class="titre-ligne"><h1>Documents</h1><a class="bouton" href="{% url 'documents:deposer' %}">+ Déposer un document</a></div>
+<div class="titre-ligne"><h1>Documents</h1>{% if peut_deposer %}<a class="bouton" href="{% url 'documents:deposer' %}">+ Déposer un document</a>{% endif %}</div>
 <p class="explication">Contrats, procès-verbaux, convocations, devis… Touchez un titre pour télécharger le document. Chacun ne voit que les documents qui lui sont destinés.</p>
 <form method="get">
   <label for="categorie">Catégorie</label>

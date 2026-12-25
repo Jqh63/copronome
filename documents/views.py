@@ -47,7 +47,12 @@ def liste(request):
     return render(
         request,
         "documents/liste.html",
-        {"documents": documents, "categorie": categorie, "categories": Categorie.choices},
+        {
+            "documents": documents,
+            "categorie": categorie,
+            "categories": Categorie.choices,
+            "peut_deposer": peut(request.user, ECRIRE, "documents"),
+        },
     )
 
 
@@ -153,6 +158,7 @@ def changer_visibilite(request, pk):
     form = VisibiliteForm(
         request.POST or None,
         visibilites=visibilites_lisibles(request.user),
+        categorie=document.categorie,
         initial={"visibilite": document.visibilite},
     )
     if request.method == "POST" and form.is_valid():

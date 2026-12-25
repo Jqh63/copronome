@@ -10,9 +10,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from acces import membres
-from acces.droits import ECRIRE, LIRE, exige
+from acces.droits import ECRIRE, LIRE, en_vigueur, exige, peut
 from acces.forms import InvitationForm
-from acces.models import Affectation
+from acces.models import Affectation, Role
+from copro.models import Personne
 
 journal = logging.getLogger(__name__)
 
@@ -32,25 +33,29 @@ def _invitation(request, pk):
 
 @exige(LIRE, "comptes")
 def liste(request):
-    affectations = Affectation.objects.select_related("utilisateur", "batiment").order_by(
-        "utilisateur__email", "role"
+    affectations = list(
+        Affectation.objects.filter(utilisateur__is_active=True)
+        .select_related("utilisateur", "batiment", "personne")
+        .order_by("utilisateur__email", "role")
     )
+    for affectation in affectations:
+        affectation.eteinte = not en_vigueur(affectation)
     return render(
         request,
         "acces/membres.html",
         {
-            "affectations": affectations.filter(utilisateur__is_active=True),
-            "invitations": membres.en_attente().select_related("batiment"),
+            "affectations": affectations,
+            "invitations": membres.en_attente().select_related("batiment", "personne"),
             "roles_geres": membres.roles_geres(request.user),
         },
     )
 
 
-def _envoyer(request, email, role, batiment):
+def _envoyer(request, email, role, batiment, personne=None):
     """Vrai si l'invitation est partie ; une panne du relais mail est
     journalisée et dite, sans page d'erreur."""
     try:
-        invitation = membres.inviter(email, role, batiment, request.user)
+        invitation = membres.inviter(email, role, batiment, request.user, personne)
     except OSError:  # smtplib.SMTPException et pannes réseau
         journal.exception("invitation non envoyée")
         messages.error(request, ECHEC_MAIL)
@@ -61,9 +66,20 @@ def _envoyer(request, email, role, batiment):
     return True
 
 
+def _depuis_fiche(request):
+    """« Inviter » depuis la fiche d'un propriétaire : formulaire prérempli."""
+    numero = request.GET.get("personne", "")
+    if not numero.isdecimal() or not peut(request.user, LIRE, "personnes"):
+        return None
+    personne = Personne.objects.filter(pk=int(numero[:12]), efface_le__isnull=True).first()
+    return personne and {"role": Role.COPROPRIETAIRE, "personne": personne, "email": personne.email}
+
+
 @exige(ECRIRE, "comptes")
 def inviter(request):
-    form = InvitationForm(request.POST or None, roles=_roles_ou_refus(request))
+    form = InvitationForm(
+        request.POST or None, roles=_roles_ou_refus(request), initial=_depuis_fiche(request)
+    )
     if request.method == "POST" and form.is_valid():
         try:
             if _envoyer(request, **form.cleaned_data):
@@ -78,7 +94,7 @@ def inviter(request):
 def renvoyer(request, pk):
     invitation = _invitation(request, pk)
     try:
-        _envoyer(request, invitation.email, invitation.role, invitation.batiment)
+        _envoyer(request, invitation.email, invitation.role, invitation.batiment, invitation.personne)
     except ValidationError as erreur:
         messages.error(request, " ".join(erreur.messages))
     return redirect("membres:liste")

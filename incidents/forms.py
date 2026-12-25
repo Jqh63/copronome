@@ -105,6 +105,15 @@ class IncidentForm(forms.ModelForm):
         return donnees
 
 
+class SignalementForm(IncidentForm):
+    """Le même formulaire pour un copropriétaire, sans l'entreprise ni la liste
+    de tous les lots, qui relèvent du suivi par le conseil."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        del self.fields["lot"], self.fields["prestataire"]
+
+
 class EvenementForm(forms.Form):
     type = forms.ChoiceField(
         label="Que voulez-vous ajouter ?",

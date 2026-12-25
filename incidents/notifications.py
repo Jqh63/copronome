@@ -5,7 +5,7 @@ donne aucune raison d'y revenir ; WhatsApp et le mail, si).
 exclu, envoyé après la validation de la transaction. Un relais en panne est
 journalisé et n'empêche jamais d'enregistrer un signalement.
 `recapitulatif` : le texte du récap hebdomadaire d'un compte (problèmes en
-cours, relances du syndic dues, rendez-vous des 7 jours), vide s'il n'y a rien.
+cours, relances dues, rendez-vous des 7 jours), vide s'il n'y a rien.
 Une adresse par mail : les destinataires ne voient pas les adresses des autres.
 """
 
@@ -95,7 +95,7 @@ def recapitulatif(utilisateur, aujourdhui=None):
                 lignes.append(f"- {prefixe}{une_ligne(i.titre)} ({i.get_statut_display().lower()})")
             parties.append("\n".join(lignes))
         if relances:
-            lignes = ["Relances du syndic à faire :"]
+            lignes = ["Relances à faire :"]
             for i in relances:
                 lignes.append(f"- {une_ligne(i.titre)} (prévue le {i.relance_prevue_le:%d/%m/%Y})")
             parties.append("\n".join(lignes))

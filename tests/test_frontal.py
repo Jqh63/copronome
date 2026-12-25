@@ -98,11 +98,13 @@ def test_pages_d_envoi_completes():
         "documents/templates/documents/deposer.html",
         "documents/templates/documents/remplacer.html",
         "incidents/templates/incidents/creer.html",
+        "incidents/templates/incidents/signaler.html",
     }
     vraies = [
         reverse("documents:deposer"),
         reverse("documents:remplacer", args=[7]).replace("7", "*"),
         reverse("incidents:creer"),
+        reverse("signalements:creer"),
     ]
     assert list(f.CHEMINS_ENVOI) == vraies
 

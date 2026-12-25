@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titre %}Mes signalements — {{ nom_instance }}{% endblock %}
+{% block contenu %}
+<div class="titre-ligne"><h1>Mes signalements</h1><a class="bouton" href="{% url 'signalements:creer' %}">+ Signaler un problème</a></div>
+<p class="explication">Les problèmes que vous avez signalés, et où ils en sont. Vous seul et ceux qui gèrent la copropriété les voyez.</p>
+{% if incidents %}
+<ul class="cartes">
+  {% for incident in incidents %}
+  <li><a class="carte" href="{% url 'signalements:detail' incident.pk %}">
+    <b>{{ incident.titre }}</b>
+    <span class="meta">{{ incident.batiment|default:"Toute la copropriété" }}{% if incident.partie_commune %} · {{ incident.partie_commune.nom }}{% endif %} · signalé le {{ incident.cree_le|date:"j F Y" }}</span>
+    <span class="badges">{% include "incidents/badges.html" %}</span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="vide">Vous n'avez rien signalé pour l'instant.</p>
+{% endif %}
+{% endblock %}

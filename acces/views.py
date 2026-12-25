@@ -1,3 +1,5 @@
+import secrets
+
 from allauth.account.internal.flows.login import record_authentication
 from allauth.account.models import EmailAddress
 from django.contrib import messages
@@ -8,7 +10,7 @@ from django.utils import timezone
 
 from acces.droits import public
 from acces.forms import AcceptationInvitationForm
-from acces.models import Affectation, Invitation
+from acces.models import Affectation, Invitation, Role
 from audit.models import Action, journaliser
 
 
@@ -24,12 +26,23 @@ def _verrouiller(invitation):
 
 
 def _affecter(invitation, utilisateur):
-    Affectation.objects.get_or_create(
+    affectation, _ = Affectation.objects.get_or_create(
         utilisateur=utilisateur, role=invitation.role, batiment=invitation.batiment
     )
+    if invitation.role == Role.COPROPRIETAIRE:
+        affectation.personne = invitation.personne
+        affectation.save(update_fields=["personne"])
     invitation.utilisee_le = timezone.now()
     invitation.save(update_fields=["utilisee_le"])
     journaliser(Action.INVITATION_ACCEPTEE, acteur=utilisateur, objet=invitation, role=invitation.role)
+
+
+def _nom_de_compte(invitation):
+    """Nom interne du compte, copié au journal à chaque connexion (la connexion
+    se fait par l'adresse). Celui d'un copropriétaire ne dit que sa fiche."""
+    if invitation.role != Role.COPROPRIETAIRE:
+        return invitation.email
+    return f"fiche-{invitation.personne_id}-{secrets.token_hex(4)}"
 
 
 @public
@@ -63,7 +76,9 @@ def accepter_invitation(request, jeton):
             if invitation is None:
                 return render(request, "acces/invitation_invalide.html", status=404)
             utilisateur = get_user_model().objects.create_user(
-                username=invitation.email, email=invitation.email, password=form.cleaned_data["mot_de_passe"]
+                username=_nom_de_compte(invitation),
+                email=invitation.email,
+                password=form.cleaned_data["mot_de_passe"],
             )
             EmailAddress.objects.create(user=utilisateur, email=invitation.email, verified=True, primary=True)
             _affecter(invitation, utilisateur)

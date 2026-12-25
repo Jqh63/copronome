@@ -77,8 +77,8 @@ MOTS = (
     ),
     Mot(
         "transmis",
-        "Transmis au syndic",
-        "Le problème a été confié au syndic, chargé de faire intervenir une entreprise. "
+        "Transmis",
+        "Le problème a été confié à qui doit agir : le syndic, ou l'entreprise qui interviendra. "
         "Le suivi du problème garde la date de transmission et les relances.",
     ),
     Mot(
@@ -91,6 +91,12 @@ MOTS = (
         "Échéance",
         "Une date à ne pas manquer : contrôle, fin de contrat, assurance, assemblée générale. "
         "Copronome envoie un mail de rappel quelques jours avant.",
+    ),
+    Mot(
+        "carnet",
+        "Carnet d'entretien",
+        "La mémoire de l'immeuble : travaux importants et entreprises, contrats, assurances. "
+        "La loi demande au syndic de le tenir à la disposition des copropriétaires.",
     ),
     Mot(
         "controle",

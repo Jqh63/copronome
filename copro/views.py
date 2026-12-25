@@ -20,7 +20,7 @@ def liste_lots(request):
 class IdentiteForm(forms.ModelForm):
     class Meta:
         model = Copropriete
-        fields = ["nom", "commune", "code_insee", "adresse", "immatriculation"]
+        fields = ["nom", "commune", "code_insee", "adresse", "immatriculation", "syndic"]
 
 
 @exige(ECRIRE, "identite")
@@ -32,7 +32,12 @@ def identite(request):
     copropriete = Copropriete.courante()
     form = IdentiteForm(request.POST or None, instance=copropriete)
     if request.method == "POST" and form.is_valid():
-        changes = {c: [str(form.initial.get(c, "")), str(form.cleaned_data[c])] for c in form.changed_data}
+        # Le syndic peut être une personne : le journal, en ajout seul, dit
+        # qu'il a changé sans recevoir son nom.
+        changes = {
+            c: "modifié" if c == "syndic" else [str(form.initial.get(c, "")), str(form.cleaned_data[c])]
+            for c in form.changed_data
+        }
         copropriete = form.save()
         if changes:
             journaliser(Action.COPROPRIETE_MODIFIEE, request.user, copropriete, champs=changes)

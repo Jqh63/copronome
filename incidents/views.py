@@ -60,14 +60,11 @@ def creer(request):
     return render(request, "incidents/creer.html", {"form": form})
 
 
-@exige(LIRE, "incidents")
-def photo(request, pk):
-    """Photo du problème, mêmes droits que sa fiche. Affichée dans la page
+def reponse_photo(incident):
+    """Photo du problème, une fois le droit vérifié par la vue. Affichée dans la page
     (contrairement aux documents, toujours en pièce jointe) : JPEG ou PNG vérifié
     sur le contenu, servi sans détection de type et dans un bac à sable sans
     script si on l'ouvre seule."""
-    incident = get_object_or_404(Incident, pk=pk)
-    verifier(request.user, LIRE, "incidents", incident)
     if not incident.photo:
         raise Http404
     reponse = FileResponse(incident.photo.open("rb"), content_type=incident.photo_type)
@@ -76,6 +73,14 @@ def photo(request, pk):
     reponse["Content-Security-Policy"] = "default-src 'none'; sandbox"
     reponse["Cache-Control"] = "private, no-store"
     return reponse
+
+
+@exige(LIRE, "incidents")
+def photo(request, pk):
+    """Photo du problème, mêmes droits que sa fiche."""
+    incident = get_object_or_404(Incident, pk=pk)
+    verifier(request.user, LIRE, "incidents", incident)
+    return reponse_photo(incident)
 
 
 @exige(ECRIRE, "incidents")

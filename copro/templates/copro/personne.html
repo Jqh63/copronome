@@ -10,6 +10,7 @@
   <dt>Adresse postale</dt><dd>{{ personne.adresse_postale|default:"Non renseignée"|linebreaksbr }}</dd>
 </dl>
 {% if modifiable %}<div class="actions">
+  {% if invitable %}<a class="bouton second" href="{% url 'membres:inviter' %}?personne={{ personne.pk }}">Inviter dans l'application</a>{% endif %}
   <a class="bouton" href="{% url 'proprietaires:modifier_personne' personne.pk %}">Modifier</a>
   {% if supprimable %}<form method="post" action="{% url 'proprietaires:supprimer_personne' personne.pk %}">{% csrf_token %}<button type="submit" class="second">Supprimer cette fiche</button></form>{% endif %}
 </div>{% endif %}

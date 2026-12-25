@@ -47,6 +47,16 @@ class Copropriete(models.Model):
         help_text="Registre national des copropriétés ; vide pour une structure hors registre (ASL)",
     )
 
+    syndic = models.CharField(
+        "syndic en exercice",
+        max_length=200,
+        blank=True,
+        default="",
+        db_default="",
+        validators=[UNE_LIGNE],
+        help_text="Nom de la personne ou du cabinet, affiché au carnet d'entretien",
+    )
+
     class Meta:
         verbose_name = "copropriété"
         constraints = [models.CheckConstraint(condition=Q(id=1), name="copropriete_unique")]

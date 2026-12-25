@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titre %}{{ incident.titre }} — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'signalements:liste' %}">← Retour à mes signalements</a>{% endblock %}
+{% block contenu %}
+<h1>{{ incident.titre }}</h1>
+<p class="badges">{% include "incidents/badges.html" %}</p>
+<p class="meta">{{ incident.batiment|default:"Toute la copropriété" }}{% if incident.partie_commune %} · {{ incident.partie_commune.nom }}{% endif %}</p>
+<p>{{ incident.description|linebreaksbr }}</p>
+{% if incident.photo %}<p class="photo-probleme"><a href="{% url 'signalements:photo' incident.pk %}"><img src="{% url 'signalements:photo' incident.pk %}" alt="Photo jointe au signalement (touchez pour l'agrandir)"></a></p>{% endif %}
+<h2>Où en est-on ?</h2>
+<ol class="suivi">
+  <li><strong>{{ incident.cree_le|date:"d/m/Y" }}</strong> — Signalé</li>
+  {% for e in etapes %}<li><strong>{{ e.cree_le|date:"d/m/Y" }}</strong> — {{ e.get_nouveau_statut_display }}</li>{% endfor %}
+</ol>
+<p class="explication">Quelque chose a changé ? Faites un nouveau signalement. En cas d'urgence, prévenez aussi le syndic par téléphone.</p>
+{% endblock %}

@@ -14,16 +14,22 @@ Lu sur Légifrance le 2026-11-27.
 
 L'effacement anonymise la fiche au lieu de la supprimer : l'historique des
 lots (qui a détenu quoi, quand) garde ses dates, sans nom ni coordonnées.
-Une personne liée à un compte actif n'est jamais effacée (signalée à part).
+Le compte qui n'a servi qu'à son accès de copropriétaire, éteint depuis la vente,
+est vidé avec elle ; une personne liée à un autre compte actif (membre du conseil
+syndical…) n'est jamais effacée (signalée à part).
 
 Hors purge : les noms et adresses des feuilles de présence d'AG (`ag.Votant`),
 copie figée gardée sans limite comme le procès-verbal, dont la feuille est une
 annexe (décret n° 67-223, art. 17 et 33, lus sur Légifrance le 2026-12-23).
 """
 
+from allauth.account.models import EmailAddress
+from allauth.mfa.models import Authenticator
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
+from acces.models import Affectation, Invitation, Role
 from audit.models import Action, journaliser
 from copro.models import Personne
 
@@ -48,8 +54,26 @@ def fin_du_dernier_lien(personne, aujourdhui):
     return max(fins, default=None)
 
 
+def comptes_de_coproprietaire(personne):
+    """Comptes qui n'ont d'autre accès que celui de cette personne, copropriétaire."""
+    autres = Affectation.objects.exclude(role=Role.COPROPRIETAIRE, personne=personne)
+    return (
+        get_user_model()
+        .objects.filter(
+            pk__in=personne.affectation_set.filter(role=Role.COPROPRIETAIRE).values("utilisateur"),
+            is_superuser=False,
+            is_staff=False,
+        )
+        .exclude(pk__in=autres.values("utilisateur"))
+    )
+
+
 def a_compte_actif(personne):
-    return personne.affectation_set.filter(utilisateur__is_active=True).exists()
+    return (
+        personne.affectation_set.filter(utilisateur__is_active=True)
+        .exclude(utilisateur__in=comptes_de_coproprietaire(personne))
+        .exists()
+    )
 
 
 def candidates(aujourdhui=None):
@@ -66,8 +90,24 @@ def candidates(aujourdhui=None):
     return a_effacer, bloquees
 
 
+def _vider(compte):
+    """Compte sans adresse, sans accès et sans connexion possible. Vidé et non
+    supprimé : le journal des problèmes, en ajout seul en base, garde son auteur."""
+    compte.affectations.all().delete()
+    EmailAddress.objects.filter(user=compte).delete()
+    Authenticator.objects.filter(user=compte).delete()
+    compte.username = f"compte-efface-{compte.pk}"
+    compte.email = compte.first_name = compte.last_name = ""
+    compte.is_active = False
+    compte.set_unusable_password()
+    compte.save()
+
+
 @transaction.atomic
 def effacer(personne, fin, aujourdhui):
+    for compte in list(comptes_de_coproprietaire(personne)):
+        _vider(compte)
+    Invitation.objects.filter(personne=personne).delete()
     personne.nom = "Personne effacée"
     personne.prenom = ""
     personne.email = ""

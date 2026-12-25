@@ -38,6 +38,7 @@ class Action(models.TextChoices):
     PROPRIETAIRES_ANNULES = "proprietaires_annules", "Changement de propriétaires annulé"
     PROPRIETAIRES_IMPORTES = "proprietaires_importes", "Propriétaires importés"
     COPROPRIETE_MODIFIEE = "copropriete_modifiee", "Identité de la copropriété modifiée"
+    CARNET_MODIFIE = "carnet_modifie", "Échéance inscrite au carnet d'entretien ou retirée"
     LIEN_ICAL_CREE = "lien_ical_cree", "Lien iCal créé"
     LIEN_ICAL_REVOQUE = "lien_ical_revoque", "Lien iCal révoqué"
     AG_FEUILLE_OUVERTE = "ag_feuille_ouverte", "Feuille de présence d'AG ouverte"

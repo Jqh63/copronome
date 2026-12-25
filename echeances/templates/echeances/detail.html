@@ -11,7 +11,13 @@
   <dt>Périodicité</dt><dd>{% if echeance.periodicite_mois %}tous les {{ echeance.periodicite_mois }} mois, comptés depuis la dernière réalisation{% else %}ponctuelle{% endif %}</dd>
   {% if echeance.reference %}<dt>Référence</dt><dd>{{ echeance.reference }}</dd>{% endif %}
   {% if echeance.notes %}<dt>Notes</dt><dd>{{ echeance.notes|linebreaksbr }}</dd>{% endif %}
+  {% if echeance.peut_aller_au_carnet %}<dt>Carnet d'entretien</dt><dd>{% if echeance.au_carnet %}Inscrite : <a href="{% url 'carnet' %}">voir le carnet</a>{% else %}Pas inscrite{% endif %}</dd>{% endif %}
 </dl>
+{% if modifiable and echeance.peut_aller_au_carnet %}
+<form method="post" action="{% url 'echeances:carnet' echeance.pk %}">{% csrf_token %}<input type="hidden" name="inscrire" value="{% if echeance.au_carnet %}0{% else %}1{% endif %}">
+  {% if not echeance.au_carnet %}<p class="explication">Au carnet, tous les copropriétaires liront le titre, la référence, les dates et l'entreprise ; jamais les notes.</p>{% endif %}
+  <button type="submit" class="second">{% if echeance.au_carnet %}Retirer du carnet d'entretien{% else %}Inscrire au carnet d'entretien{% endif %}</button></form>
+{% endif %}
 {% if echeance.active %}
 <h2>Marquer comme réalisée</h2>
 <p class="explication">Une fois le contrôle fait ou le contrat renouvelé, indiquez-le ici : la prochaine date se calcule toute seule{% if not echeance.periodicite_mois %} (échéance ponctuelle : elle sera close){% endif %}.</p>
@@ -20,7 +26,7 @@
 <h2>Réalisations</h2>
 <ul>
 {% for realisation in realisations %}
-  <li>{{ realisation.realisee_le|date:"d/m/Y" }} (échéance du {{ realisation.pour_echeance_du|date:"d/m/Y" }}){% if realisation.auteur %} — {{ realisation.auteur.email }}{% endif %}{% if realisation.note %} : {{ realisation.note }}{% endif %}</li>
+  <li>{{ realisation.realisee_le|date:"d/m/Y" }} (échéance du {{ realisation.pour_echeance_du|date:"d/m/Y" }}){% if realisation.auteur %} — {{ realisation.auteur.email }}{% endif %}{% if realisation.entreprise %} — {{ realisation.entreprise }}{% endif %}{% if realisation.note %} : {{ realisation.note }}{% endif %}</li>
 {% empty %}
   <li>Aucune réalisation.</li>
 {% endfor %}

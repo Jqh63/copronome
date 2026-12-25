@@ -3,7 +3,7 @@ de gestion, distinct du président du CS ; en coopératif, le président cumule.
 
 import pytest
 
-from acces.droits import DOMAINES, ECRIRE, LIRE, peut
+from acces.droits import DOMAINES, DOMAINES_GESTION, ECRIRE, LIRE, peut
 from acces.models import ROLES_MFA_OBLIGATOIRE, Affectation, Role
 from documents.models import Visibilite
 from tests.test_acces import _compte
@@ -20,7 +20,7 @@ class _Doc:
 
 def test_gere_tous_les_domaines_metier_et_les_comptes():
     syndic = _compte("syndic-np@example.org", Role.SYNDIC_NON_PRO)
-    for domaine in DOMAINES - {"audit"}:
+    for domaine in DOMAINES_GESTION - {"audit"}:
         assert peut(syndic, ECRIRE, domaine), domaine
     assert peut(syndic, LIRE, "audit") and not peut(syndic, ECRIRE, "audit")
 

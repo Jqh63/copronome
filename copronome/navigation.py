@@ -15,8 +15,10 @@ ENTREES = (
     ("Lots", "lots"),
     ("Propriétaires", "proprietaires:liste"),
     ("Problèmes", "incidents:liste"),
+    ("Mes signalements", "signalements:liste"),
     ("Documents", "documents:liste"),
     ("Échéances", "echeances:liste"),
+    ("Carnet d'entretien", "carnet"),
     ("Agenda", "agenda:liste"),
     ("Assemblées", "ag:liste"),
     ("Eau", "eau:liste"),
@@ -32,8 +34,11 @@ ENTREES = (
 TUILES = {
     "incidents:creer": ("Signaler un problème", "Fuite, panne, porte qui ferme mal…", "!"),
     "incidents:liste": ("Suivre les problèmes", "Ce qui est signalé et où on en est", "✚"),
+    "signalements:creer": ("Signaler un problème", "Fuite, panne, porte qui ferme mal…", "!"),
+    "signalements:liste": ("Suivre mes signalements", "Ce que vous avez signalé et où on en est", "✚"),
     "documents:liste": ("Consulter les documents", "Procès-verbaux d'AG, contrats, règlement", "≡"),
     "echeances:liste": ("Voir les échéances", "Contrôles obligatoires, contrats à renouveler", "◷"),
+    "carnet": ("Carnet d'entretien", "Travaux faits, contrats, contrôles de l'immeuble", "▤"),
     "agenda:liste": ("Ouvrir l'agenda", "Réunions, visites, interventions", "▦"),
     "ag:liste": ("Préparer une assemblée", "Résolutions, majorités, demande au syndic", "✓"),
     "eau:liste": ("Relevés d'eau", "Saisir ou consulter un compteur", "≈"),
@@ -81,7 +86,7 @@ def tuiles_visibles(utilisateur):
                     "aide": aide,
                     "symbole": symbole,
                     "url": url,
-                    "principale": nom == "incidents:creer",
+                    "principale": nom in ("incidents:creer", "signalements:creer"),
                 }
             )
     return tuiles

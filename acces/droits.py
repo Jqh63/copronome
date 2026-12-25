@@ -20,6 +20,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 
 from acces.models import Role
+from copro.models import Detention
 
 LIRE = "lire"
 ECRIRE = "ecrire"
@@ -31,8 +32,10 @@ DOMAINES = {
     "documents",
     "agenda",
     "echeances",
+    "carnet",  # carnet d'entretien : lecture seule, tirée des échéances qu'on y inscrit
     "eau",  # compteurs et relevés d'index d'eau
     "ag",
+    "signalements",  # ses propres signalements, pour un copropriétaire
     "comptes",  # comptes utilisateurs, affectations, invitations
     "audit",
     "identite",  # nom et commune de l'instance : pages, expéditeur des mails
@@ -48,28 +51,37 @@ DOMAINES = {
 # larges que le sien. Une personne n'est rattachée à aucun bâtiment (elle a
 # souvent un parking ailleurs) : ses coordonnées ne se filtrent pas par bâtiment.
 DOMAINES_COPRO_ENTIERE = {"audit", "identite", "ag", "comptes", "personnes"}
-METIER = {"structure", "personnes", "incidents", "documents", "agenda", "echeances", "eau", "ag"}
+METIER = {"structure", "personnes", "incidents", "documents", "agenda", "echeances", "carnet", "eau", "ag"}
+
+# Réservé au rôle copropriétaire : les autres suivent tous les problèmes par le
+# domaine « incidents ».
+DOMAINES_COPROPRIETAIRE = {"signalements"}
+DOMAINES_GESTION = DOMAINES - DOMAINES_COPROPRIETAIRE
 
 # Table des droits par rôle : domaine -> actions. Reprend le tableau de l'ADR.
-# Les rôles syndic et copropriétaire n'ont encore aucun accès : leurs règles
-# portent sur des objets précis (incident transmis, document public) et
-# arrivent avec les domaines concernés.
+# Le syndic professionnel n'a encore aucun accès : ses règles arriveront avec
+# le besoin.
 DROITS = {
     # Admin technique : lit tout, n'écrit que les comptes (pas de donnée métier).
-    Role.ADMIN: {d: {LIRE} for d in DOMAINES} | {"comptes": {LIRE, ECRIRE}},
-    Role.PRESIDENT: {d: {LIRE, ECRIRE} for d in DOMAINES - {"audit"}} | {"audit": {LIRE}},
+    Role.ADMIN: {d: {LIRE} for d in DOMAINES_GESTION} | {"comptes": {LIRE, ECRIRE}},
+    Role.PRESIDENT: {d: {LIRE, ECRIRE} for d in DOMAINES_GESTION - {"audit"}} | {"audit": {LIRE}},
     # Syndic non professionnel (ADR domaine et instances, § 7) : copropriétaire
     # désigné par l'AG, pouvoirs de gestion du syndic, pas forcément membre du
     # CS. Mêmes droits de domaine que le président, sans les documents réservés
     # au CS (le CS contrôle le syndic). En coopératif, le président du CS est
     # syndic : il cumule les deux affectations.
-    Role.SYNDIC_NON_PRO: {d: {LIRE, ECRIRE} for d in DOMAINES - {"audit"}} | {"audit": {LIRE}},
+    Role.SYNDIC_NON_PRO: {d: {LIRE, ECRIRE} for d in DOMAINES_GESTION - {"audit"}} | {"audit": {LIRE}},
     Role.MEMBRE_CS: {d: {LIRE} for d in METIER}
     | {d: {LIRE, ECRIRE} for d in ("incidents", "documents", "agenda", "echeances", "eau", "ag")},
     # Contrôleur des comptes : lit les relevés qui fondent la clé eau.
-    Role.CONTROLEUR: {"documents": {LIRE}, "ag": {LIRE}, "eau": {LIRE}},
+    Role.CONTROLEUR: {"documents": {LIRE}, "ag": {LIRE}, "eau": {LIRE}, "carnet": {LIRE}},
     Role.SYNDIC: {},
-    Role.COPROPRIETAIRE: {},
+    # Copropriétaire : ce que la loi met à la disposition de tous (documents de
+    # l'immeuble et carnet d'entretien, loi n° 65-557, art. 18 I), plus ses
+    # propres signalements. Ni les problèmes des autres (ils nomment des
+    # voisins), ni les fiches des personnes, ni l'agenda du conseil. S'y ajoute
+    # la condition de `en_vigueur` : posséder un lot aujourd'hui.
+    Role.COPROPRIETAIRE: {"documents": {LIRE}, "carnet": {LIRE}, "signalements": {LIRE, ECRIRE}},
 }
 
 
@@ -83,10 +95,40 @@ VISIBILITE_DOCUMENTS = {
 }
 
 
+# Documents qu'un décret réserve au conseil syndical et qui nomment des personnes
+# (décret n° 2019-502, art. 3, lu sur Légifrance le 2026-12-25 : liste des
+# copropriétaires, assignations et décisions de justice, relevés bancaires) :
+# jamais lus par un copropriétaire, même déposés « tous » par erreur.
+CATEGORIES_CONSEIL = {"liste_coproprietaires", "contentieux", "releves_bancaires"}
+
+
+def visibilite_permise(categorie, visibilite):
+    """Faux si ce niveau promettrait aux copropriétaires un document réservé."""
+    return visibilite != "tous" or categorie not in CATEGORIES_CONSEIL
+
+
 def _visible(role, domaine, objet):
     if domaine != "documents" or objet is None:
         return True
+    if role == Role.COPROPRIETAIRE and objet.categorie in CATEGORIES_CONSEIL:
+        return False
     return role in VISIBILITE_DOCUMENTS[objet.visibilite]
+
+
+def _le_sien(utilisateur, domaine, objet):
+    """Un signalement ne se lit que par le compte qui l'a fait."""
+    return domaine != "signalements" or objet is None or objet.signale_par_id == utilisateur.pk
+
+
+def en_vigueur(affectation):
+    """L'accès d'un copropriétaire suit la propriété : sans fiche, ou une fois
+    son dernier lot vendu, il ne donne plus rien, sans geste de personne."""
+    if affectation.role != Role.COPROPRIETAIRE:
+        return True
+    return (
+        affectation.personne_id is not None
+        and Detention.objects.actives().filter(personne_id=affectation.personne_id).exists()
+    )
 
 
 def _dans_le_perimetre(affectation, objet):
@@ -99,7 +141,7 @@ def _dans_le_perimetre(affectation, objet):
 def _accorde(affectation, action, domaine):
     if domaine in DOMAINES_COPRO_ENTIERE and affectation.batiment_id is not None:
         return False
-    return action in DROITS[affectation.role].get(domaine, ())
+    return action in DROITS[affectation.role].get(domaine, ()) and en_vigueur(affectation)
 
 
 def peut(utilisateur, action, domaine, objet=None):
@@ -112,6 +154,7 @@ def peut(utilisateur, action, domaine, objet=None):
             _accorde(affectation, action, domaine)
             and _dans_le_perimetre(affectation, objet)
             and _visible(affectation.role, domaine, objet)
+            and _le_sien(utilisateur, domaine, objet)
         ):
             return True
     return False
@@ -179,10 +222,12 @@ def filtre_documents(utilisateur):
     affectation."""
     filtre = Q(pk__in=[])
     for affectation in utilisateur.affectations.all():
-        if LIRE not in DROITS[affectation.role].get("documents", ()):
+        if not _accorde(affectation, LIRE, "documents"):
             continue
         niveaux = [niveau for niveau, roles in VISIBILITE_DOCUMENTS.items() if affectation.role in roles]
         condition = Q(visibilite__in=niveaux)
+        if affectation.role == Role.COPROPRIETAIRE:
+            condition &= ~Q(categorie__in=CATEGORIES_CONSEIL)
         if affectation.batiment_id is not None:
             condition &= Q(batiment__isnull=True) | Q(batiment_id=affectation.batiment_id)
         filtre |= condition
