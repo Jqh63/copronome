@@ -12,6 +12,7 @@ from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 
+from acces import membres
 from acces.models import Affectation, Invitation, Role
 from audit.models import Action, JournalAudit
 from copro.models import Batiment
@@ -240,3 +241,27 @@ def test_president_passe_la_main_puis_se_retire(client, president):
     reponse = client.post(reverse("membres:retirer", args=[president.affectations.get().pk]))
     assert reponse["Location"] == "/"
     assert client.get(LISTE).status_code == 403
+
+
+@pytest.mark.parametrize("compte_existant", [False, True])
+def test_annulation_pendant_l_acceptation_gagne(client, compte_existant):
+    """L'annulation passe entre la lecture du lien et le verrou : le lien relu
+    sous verrou ne donne plus rien."""
+    invitation, jeton = Invitation.creer("invite@example.org", Role.PRESIDENT)
+    if compte_existant:
+        client.force_login(_compte("invite@example.org"))
+    lire = Invitation.valide
+
+    def lire_puis_annuler(jeton):
+        lue = lire(jeton)
+        membres.annuler(lue, None)
+        return lue
+
+    mdp = "Un mot de passe solide 2026"
+    with mock.patch.object(Invitation, "valide", lire_puis_annuler):
+        reponse = client.post(
+            reverse("accepter_invitation", args=[jeton]), {"mot_de_passe": mdp, "confirmation": mdp}
+        )
+    assert reponse.status_code == 404
+    assert not Affectation.objects.exists()
+    assert get_user_model().objects.count() == int(compte_existant)
