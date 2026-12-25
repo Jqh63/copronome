@@ -16,7 +16,14 @@ from acces.droits import (
 )
 from audit.models import Action, journaliser
 from documents.conservation import echeance, erreur_encore_possible, retrait_bloque
-from documents.forms import DocumentForm, RaisonRetrait, RemplacementForm, RetraitForm, renseigner_fichier
+from documents.forms import (
+    DocumentForm,
+    RaisonRetrait,
+    RemplacementForm,
+    RetraitForm,
+    VisibiliteForm,
+    renseigner_fichier,
+)
 from documents.models import Categorie, Document
 from documents.validation import TYPES
 
@@ -124,6 +131,54 @@ def remplacer(request, pk):
         request,
         "documents/remplacer.html",
         {"form": form, "document": ancien},
+        status=400 if form.errors else 200,
+    )
+
+
+@exige(ECRIRE, "documents")
+def changer_visibilite(request, pk):
+    """Change qui lit un document, versions précédentes comprises : sinon un
+    document restreint resterait lisible par son ancienne version."""
+    document = _courant_a_modifier(request, pk)
+    if not document.est_courant:
+        return HttpResponseGone("Ce document a déjà été remplacé ou retiré.")
+    form = VisibiliteForm(
+        request.POST or None,
+        visibilites=visibilites_lisibles(request.user),
+        initial={"visibilite": document.visibilite},
+    )
+    if request.method == "POST" and form.is_valid():
+        nouvelle = form.cleaned_data["visibilite"]
+        with transaction.atomic():
+            # Verrou : un remplacement simultané copie la visibilité de l'ancienne version.
+            document = Document.objects.select_for_update().get(pk=document.pk)
+            if not document.est_courant:
+                return HttpResponseGone("Ce document a déjà été remplacé ou retiré.")
+            changees = [v for v in (document, *document.versions_precedentes()) if v.visibilite != nouvelle]
+            for version in changees:
+                ancienne = version.visibilite
+                version.visibilite = nouvelle
+                # Celui qui change garde la main sur le document.
+                verifier(request.user, ECRIRE, "documents", version)
+                version.save(update_fields=["visibilite"])
+                journaliser(
+                    Action.DOCUMENT_VISIBILITE,
+                    acteur=request.user,
+                    objet=version,
+                    avant=ancienne,
+                    apres=nouvelle,
+                )
+        messages.success(
+            request,
+            f"« {document.titre} » est maintenant visible par : {document.get_visibilite_display()}."
+            if changees
+            else "Rien n'a changé.",
+        )
+        return redirect("documents:liste")
+    return render(
+        request,
+        "documents/visibilite.html",
+        {"form": form, "document": document, "versions": list(document.versions_precedentes())},
         status=400 if form.errors else 200,
     )
 

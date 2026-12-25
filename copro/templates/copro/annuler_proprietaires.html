@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titre %}Annuler un changement — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'proprietaires:liste' %}">← Retour aux propriétaires</a>{% endblock %}
+{% block contenu %}
+<h1>Lot {{ lot.numero }} : annuler le dernier changement</h1>
+<p class="explication">Pour corriger une erreur de saisie, pas pour enregistrer une revente.</p>
+<p>Le changement du {{ date|date:"d/m/Y" }} sera effacé : {% for d in ouverts %}<strong>{{ d.personne }}</strong>{% if not forloop.last %}, {% endif %}{% endfor %} ne sera plus propriétaire de ce lot.</p>
+<p>{% if fermes %}Redevient propriétaire : {% for d in fermes %}<strong>{{ d.personne }}</strong>{% if not forloop.last %}, {% endif %}{% endfor %}.{% else %}Le lot n'aura plus de propriétaire connu.{% endif %}</p>
+<p>Les autres lots changés en même temps ne bougent pas : annulez-les un par un.</p>
+<form method="post">{% csrf_token %}{{ form.date }}<button type="submit">Annuler ce changement</button></form>
+<p><a class="bouton second" href="{% url 'proprietaires:liste' %}">Ne rien changer</a></p>
+{% endblock %}

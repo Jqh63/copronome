@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block titre %}Fiche d'une personne — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% if pk %}{% url 'proprietaires:personne' pk %}{% else %}{% url 'proprietaires:liste' %}{% endif %}">← Retour</a>{% endblock %}
+{% block contenu %}
+<h1>{% if pk %}Modifier la fiche{% else %}Ajouter une personne{% endif %}</h1>
+<p class="explication">{% if pk %}Pour une correction ou un déménagement. En cas de vente, changez plutôt les propriétaires du lot.{% else %}Un couple qui achète à deux : une fiche par personne. Une société (SCI) : « Personne morale ».{% endif %}</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Enregistrer</button></form>
+{% endblock %}

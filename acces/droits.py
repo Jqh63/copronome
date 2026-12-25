@@ -45,8 +45,9 @@ DOMAINES = {
 # renomme pas (F12 de l'audit sécurité, lot 3). Une assemblée réunit toute la
 # copropriété : un compte limité à un bâtiment n'en prépare pas l'ordre du jour.
 # Un compte limité à un bâtiment ne gère pas les accès : il en donnerait de plus
-# larges que le sien.
-DOMAINES_COPRO_ENTIERE = {"audit", "identite", "ag", "comptes"}
+# larges que le sien. Une personne n'est rattachée à aucun bâtiment (elle a
+# souvent un parking ailleurs) : ses coordonnées ne se filtrent pas par bâtiment.
+DOMAINES_COPRO_ENTIERE = {"audit", "identite", "ag", "comptes", "personnes"}
 METIER = {"structure", "personnes", "incidents", "documents", "agenda", "echeances", "eau", "ag"}
 
 # Table des droits par rôle : domaine -> actions. Reprend le tableau de l'ADR.
