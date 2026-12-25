@@ -1,0 +1,45 @@
+name: Essai de comptabilité
+
+# Image de l'essai de comptabilité (comptabilite/), à part de celle de l'app : un échec ici
+# ne bloque pas une mise en ligne de Copronome. Même paquet GHCR, étiquette
+# `comptabilite-<SHA>`, que le serveur ne résout jamais seul : l'empreinte publiée
+# s'écrit dans comptabilite/image par une PR, puis passe par l'ack OMV.
+on:
+  pull_request:
+    paths: &chemins
+      - comptabilite/**
+      - docker/essai-comptabilite*
+      - exploitation/serveur/aiguillage.sh
+      - .github/workflows/comptabilite.yml
+  push:
+    branches: [main]
+    paths: *chemins
+
+permissions:
+  contents: read
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construction
+        run: docker build -t copronome-comptabilite:essai comptabilite
+      - name: Essai par les routes du serveur
+        run: sudo docker/essai-comptabilite.sh
+      - name: Publication
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          JETON: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ghcr.io/jqh63/copronome:comptabilite-${{ github.sha }}
+        run: |
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$JETON"
+          docker tag copronome-comptabilite:essai "$IMAGE"
+          docker push "$IMAGE"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
