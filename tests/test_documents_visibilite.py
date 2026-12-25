@@ -7,10 +7,11 @@ from django.urls import reverse
 from acces.models import Role
 from audit.models import Action, JournalAudit
 from copro.models import Batiment
+from documents import views
 from documents.models import Document
 from tests.test_acces import _compte
 from tests.test_documents import PDF, _deposer
-from tests.test_documents_retrait import _remplacer
+from tests.test_documents_retrait import _remplacer, _retirer
 
 pytestmark = pytest.mark.django_db
 
@@ -96,3 +97,28 @@ def test_ancienne_version_et_document_retire_ne_se_changent_pas(client, membre):
     ancien = Document.objects.get()
     _remplacer(client, ancien)
     assert _changer(client, ancien, "tous").status_code == 410
+
+
+@pytest.mark.parametrize("geste", ["visibilite", "remplacer", "retirer"])
+def test_restriction_du_cs_pendant_un_geste_du_syndic_gagne(client, membre, monkeypatch, geste):
+    """Le CS referme le document entre le premier contrôle du syndic et le
+    verrou : le droit se revérifie sur l'état verrouillé."""
+    _deposer(client, PDF, visibilite="comptes")
+    document = Document.objects.get()
+    client.force_login(_compte("syndic@example.org", Role.SYNDIC_NON_PRO))
+    controler = views._courant_a_modifier
+
+    def controler_puis_refermer(request, pk):
+        lu = controler(request, pk)
+        Document.objects.filter(pk=pk).update(visibilite="cs")
+        return lu
+
+    monkeypatch.setattr(views, "_courant_a_modifier", controler_puis_refermer)
+    gestes = {
+        "visibilite": lambda: _changer(client, document, "tous"),
+        "remplacer": lambda: _remplacer(client, document),
+        "retirer": lambda: _retirer(client, document),
+    }
+    assert gestes[geste]().status_code == 403
+    document = Document.objects.get()  # ni nouvelle version
+    assert document.visibilite == "cs" and document.retire_le is None

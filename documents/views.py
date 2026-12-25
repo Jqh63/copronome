@@ -93,6 +93,14 @@ def _courant_a_modifier(request, pk):
     return document
 
 
+def _verrouiller(request, document):
+    """Relit le document sous verrou et revérifie le droit sur cet état : sa
+    visibilité a pu changer depuis le premier contrôle."""
+    document = Document.objects.select_for_update().get(pk=document.pk)
+    verifier(request.user, ECRIRE, "documents", document)
+    return document
+
+
 @exige(ECRIRE, "documents")
 def remplacer(request, pk):
     ancien = _courant_a_modifier(request, pk)
@@ -102,7 +110,7 @@ def remplacer(request, pk):
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             # Verrou : deux remplacements simultanés ne créent pas deux suites.
-            ancien = Document.objects.select_for_update().get(pk=ancien.pk)
+            ancien = _verrouiller(request, ancien)
             if not ancien.est_courant:
                 return HttpResponseGone("Ce document a déjà été remplacé ou retiré.")
             nouveau = Document(
@@ -151,7 +159,7 @@ def changer_visibilite(request, pk):
         nouvelle = form.cleaned_data["visibilite"]
         with transaction.atomic():
             # Verrou : un remplacement simultané copie la visibilité de l'ancienne version.
-            document = Document.objects.select_for_update().get(pk=document.pk)
+            document = _verrouiller(request, document)
             if not document.est_courant:
                 return HttpResponseGone("Ce document a déjà été remplacé ou retiré.")
             changees = [v for v in (document, *document.versions_precedentes()) if v.visibilite != nouvelle]
@@ -193,7 +201,7 @@ def retirer(request, pk):
         motif = form.cleaned_data["motif"]
         raison = form.cleaned_data["raison"]
         with transaction.atomic():
-            document = Document.objects.select_for_update().get(pk=document.pk)
+            document = _verrouiller(request, document)
             if not document.est_courant:
                 return HttpResponseGone("Ce document a déjà été remplacé ou retiré.")
             refus = _refus_conservation(document, raison, timezone.now())
