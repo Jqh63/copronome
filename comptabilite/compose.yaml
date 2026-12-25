@@ -1,0 +1,45 @@
+# Essai de comptabilité (Diacamma Syndic), NOMS FICTIFS SEULEMENT. Lancé par les routes
+# deployer-comptabilite et charger-comptabilite d'aiguillage.sh, jamais à la main.
+# Diacamma n'a ni double authentification ni limite d'essais : aucun port publié,
+# réseau interne à lui seul (ni Internet, ni frontal, ni Postgres). L'administrateur du
+# serveur l'ouvre par un tunnel SSH vers l'adresse ci-dessous, que l'hôte joint directement :
+#   ssh -N -L 8123:10.83.0.10:8123 <alias admin>   puis http://localhost:8123
+# Le nom du projet porte des tirets : aucun identifiant d'instance ne peut le reprendre.
+# Avant toute donnée réelle : retirer charger-comptabilite du canal et sauvegarder (README).
+name: copronome-essai-comptabilite
+
+services:
+  diacamma:
+    image: ${COPRONOME_ESSAI_IMAGE:?image de l'essai manquante}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Le serveur porte Copronome : l'essai cède la place le premier.
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1
+    pids_limit: 128
+    oom_score_adj: 500
+    volumes:
+      - ${COPRONOME_ESSAI_DONNEES:?dossier des données manquant}:/srv/essai
+    networks:
+      interne:
+        ipv4_address: 10.83.0.10
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8123/web/index.html', timeout=8)"]
+      interval: 60s
+      timeout: 10s
+      start_period: 90s
+      start_interval: 3s
+      retries: 3
+
+networks:
+  interne:
+    name: copronome-essai-comptabilite
+    internal: true
+    # Hors des plages que Docker attribue seul (172.17-31, 192.168).
+    ipam:
+      config:
+        - subnet: 10.83.0.0/28

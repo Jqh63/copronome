@@ -125,10 +125,20 @@ ssh <alias> deployer-instance <id>                # instance active à l'image a
 ssh <alias> importer-lots <id> [appliquer] < lots.tsv   # lots et tantièmes (`manage.py importer_lots`), 64 Kio au plus ; contrôle seul sans `appliquer` ; refusé si la base a déjà des lots
 ssh <alias> importer-suivi <id> [appliquer] < suivi.json   # identité et échéances (`manage.py importer_suivi`), 64 Kio au plus ; contrôle seul sans `appliquer` ; ne modifie rien de déjà saisi
 ssh <alias> deposer-document <id> [appliquer] < fiche-et-fichier   # un document (`manage.py deposer_document`) : fiche JSON sur la première ligne, puis le fichier ; contrôle seul sans `appliquer` ; visible du conseil syndical seul
+ssh <alias> deployer-comptabilite [arreter]       # essai de comptabilité (ci-dessous) : démarre l'image épinglée, ou l'arrête en gardant les données
+ssh <alias> charger-comptabilite [remplacer] < archive.lbkf   # jeu à noms fictifs, 20 Mio au plus ; `remplacer` écarte le jeu en cours, gardé une fois
 ssh <alias> redemarrer                            # redémarrage dans 15 s, détaché, sous le verrou (une sauvegarde ou un tir en cours finit d'abord) ; refusé pendant une mise à jour apt et dans les 10 min après un démarrage ; preuve : `etat` (ligne `demarrage` différente)
 ```
 
 **Une image publiée est une image testée** : sur `main`, `image.yml` joue les tests et l'essai des conteneurs, puis publie `sha-<SHA>` seulement s'ils sont verts. Le serveur refusant un commit sans image, un commit rouge ne peut pas être mis en ligne.
+
+### Essai de comptabilité (Diacamma)
+
+`comptabilite/` fait tourner [Diacamma Syndic](https://www.diacamma.org) (GPL-3.0) à côté de Copronome, pour un essai **à noms fictifs seulement**. Rien n'est partagé avec les instances : ni code, ni réseau, ni base. Diacamma n'ayant ni double authentification ni limite d'essais, aucun port n'est publié ; l'administrateur du serveur l'ouvre par un tunnel, `ssh -N -L 8123:10.83.0.10:8123 <alias admin>`, puis `http://localhost:8123`. Le mot de passe de `admin`, tiré au premier chargement, se lit en root dans `/srv/copronome/essai-comptabilite/motdepasse`.
+
+- **Charger une archive, c'est exécuter du code** : la restauration de Diacamma évalue une partie du fichier. `gerer.py` contrôle l'archive d'abord, dans un conteneur jetable sans réseau et un dossier neuf ; l'essai en cours n'est remplacé que si tout a réussi, autres comptes fermés et `admin/admin` refusé.
+- **Mettre à jour l'image** : `comptabilite.yml` la publie sous `comptabilite-<SHA>` ; son empreinte s'écrit dans `comptabilite/image` par une PR, puis pin, ack et `deployer-comptabilite`.
+- **Avant toute donnée réelle** : retirer `charger-comptabilite` du canal (sa clé suffirait à lire les données) et mettre en place la sauvegarde. L'essai n'est pas sauvegardé.
 
 ### Retour arrière
 

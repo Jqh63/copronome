@@ -95,6 +95,8 @@ def test_premier_amorcage_pose_le_canal(amorcer, racine):
     assert (serveur / "aiguillage.sh").read_bytes() == (AMORCER.parent / "aiguillage.sh").read_bytes()
     assert (serveur / "code/exploitation/registre.py").is_file()
     assert (serveur / "code/compose.yaml").is_file()
+    assert (serveur / "code/comptabilite/compose.yaml").is_file()
+    assert (serveur / "code/comptabilite/image").is_file()
     cles = lire(racine, "home/deploiement/.ssh/authorized_keys")
     assert cles == f'restrict,command="sudo -n {serveur}/aiguillage.sh" {CLE}\n'
     assert f"deploiement ALL=(root) NOPASSWD: {serveur}/aiguillage.sh" in lire(
