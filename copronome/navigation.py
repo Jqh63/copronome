@@ -13,6 +13,7 @@ from acces.droits import peut
 
 ENTREES = (
     ("Lots", "lots"),
+    ("Propriétaires", "proprietaires:liste"),
     ("Problèmes", "incidents:liste"),
     ("Documents", "documents:liste"),
     ("Échéances", "echeances:liste"),
@@ -36,7 +37,8 @@ TUILES = {
     "agenda:liste": ("Ouvrir l'agenda", "Réunions, visites, interventions", "▦"),
     "ag:liste": ("Préparer une assemblée", "Résolutions, majorités, demande au syndic", "✓"),
     "eau:liste": ("Relevés d'eau", "Saisir ou consulter un compteur", "≈"),
-    "lots": ("Lots et copropriétaires", "Qui possède quoi, tantièmes", "⌂"),
+    "lots": ("Lots et tantièmes", "Appartements, caves, parkings", "⌂"),
+    "proprietaires:liste": ("Propriétaires", "Qui possède quoi, vente d'un lot", "☺"),
     "audit:journal": ("Journal des actions", "Qui a fait quoi, et quand", "☰"),
     "membres:liste": ("Membres et accès", "Inviter quelqu'un, retirer un accès", "＋"),
     "identite": ("Fiche de la copropriété", "Nom, adresse, immatriculation", "ⓘ"),

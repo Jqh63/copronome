@@ -24,7 +24,7 @@
       <td>{{ document.taille|filesizeformat }}</td>
       <td>{{ document.depose_le|date:"d/m/Y" }}</td>
       <td title="{{ document.conservation.regle.justification }}">{{ document.conservation.libelle }}</td>
-      <td>{% if document.modifiable %}<a class="bouton second" href="{% url 'documents:remplacer' document.pk %}">Remplacer</a> <a class="bouton second" href="{% url 'documents:retirer' document.pk %}">Retirer</a>{% endif %}</td>
+      <td>{% if document.modifiable %}<a class="bouton second" href="{% url 'documents:remplacer' document.pk %}">Remplacer</a> <a class="bouton second" href="{% url 'documents:visibilite' document.pk %}">Changer qui le voit</a> <a class="bouton second" href="{% url 'documents:retirer' document.pk %}">Retirer</a>{% endif %}</td>
     </tr>
   {% empty %}
     <tr><td colspan="8">Aucun document.</td></tr>

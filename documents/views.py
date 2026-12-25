@@ -16,7 +16,14 @@ from acces.droits import (
 )
 from audit.models import Action, journaliser
 from documents.conservation import echeance, erreur_encore_possible, retrait_bloque
-from documents.forms import DocumentForm, RaisonRetrait, RemplacementForm, RetraitForm, renseigner_fichier
+from documents.forms import (
+    DocumentForm,
+    RaisonRetrait,
+    RemplacementForm,
+    RetraitForm,
+    VisibiliteForm,
+    renseigner_fichier,
+)
 from documents.models import Categorie, Document
 from documents.validation import TYPES
 
@@ -86,6 +93,14 @@ def _courant_a_modifier(request, pk):
     return document
 
 
+def _verrouiller(request, document):
+    """Relit le document sous verrou et revérifie le droit sur cet état : sa
+    visibilité a pu changer depuis le premier contrôle."""
+    document = Document.objects.select_for_update().get(pk=document.pk)
+    verifier(request.user, ECRIRE, "documents", document)
+    return document
+
+
 @exige(ECRIRE, "documents")
 def remplacer(request, pk):
     ancien = _courant_a_modifier(request, pk)
@@ -95,7 +110,7 @@ def remplacer(request, pk):
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             # Verrou : deux remplacements simultanés ne créent pas deux suites.
-            ancien = Document.objects.select_for_update().get(pk=ancien.pk)
+            ancien = _verrouiller(request, ancien)
             if not ancien.est_courant:
                 return HttpResponseGone("Ce document a déjà été remplacé ou retiré.")
             nouveau = Document(
@@ -129,6 +144,54 @@ def remplacer(request, pk):
 
 
 @exige(ECRIRE, "documents")
+def changer_visibilite(request, pk):
+    """Change qui lit un document, versions précédentes comprises : sinon un
+    document restreint resterait lisible par son ancienne version."""
+    document = _courant_a_modifier(request, pk)
+    if not document.est_courant:
+        return HttpResponseGone("Ce document a déjà été remplacé ou retiré.")
+    form = VisibiliteForm(
+        request.POST or None,
+        visibilites=visibilites_lisibles(request.user),
+        initial={"visibilite": document.visibilite},
+    )
+    if request.method == "POST" and form.is_valid():
+        nouvelle = form.cleaned_data["visibilite"]
+        with transaction.atomic():
+            # Verrou : un remplacement simultané copie la visibilité de l'ancienne version.
+            document = _verrouiller(request, document)
+            if not document.est_courant:
+                return HttpResponseGone("Ce document a déjà été remplacé ou retiré.")
+            changees = [v for v in (document, *document.versions_precedentes()) if v.visibilite != nouvelle]
+            for version in changees:
+                ancienne = version.visibilite
+                version.visibilite = nouvelle
+                # Celui qui change garde la main sur le document.
+                verifier(request.user, ECRIRE, "documents", version)
+                version.save(update_fields=["visibilite"])
+                journaliser(
+                    Action.DOCUMENT_VISIBILITE,
+                    acteur=request.user,
+                    objet=version,
+                    avant=ancienne,
+                    apres=nouvelle,
+                )
+        messages.success(
+            request,
+            f"« {document.titre} » est maintenant visible par : {document.get_visibilite_display()}."
+            if changees
+            else "Rien n'a changé.",
+        )
+        return redirect("documents:liste")
+    return render(
+        request,
+        "documents/visibilite.html",
+        {"form": form, "document": document, "versions": list(document.versions_precedentes())},
+        status=400 if form.errors else 200,
+    )
+
+
+@exige(ECRIRE, "documents")
 def retirer(request, pk):
     document = _courant_a_modifier(request, pk)
     if not document.est_courant:
@@ -138,7 +201,7 @@ def retirer(request, pk):
         motif = form.cleaned_data["motif"]
         raison = form.cleaned_data["raison"]
         with transaction.atomic():
-            document = Document.objects.select_for_update().get(pk=document.pk)
+            document = _verrouiller(request, document)
             if not document.est_courant:
                 return HttpResponseGone("Ce document a déjà été remplacé ou retiré.")
             refus = _refus_conservation(document, raison, timezone.now())

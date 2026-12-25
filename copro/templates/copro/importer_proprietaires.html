@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titre %}Importer les propriétaires — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'proprietaires:liste' %}">← Retour aux propriétaires</a>{% endblock %}
+{% block contenu %}
+<h1>Importer les propriétaires</h1>
+<p class="explication">Dans votre tableur, copiez le tableau avec sa première ligne (les noms de colonnes), puis collez-le ici. Rien n'est enregistré avant votre confirmation.</p>
+<details class="plus"{% if not form.is_bound %} open{% endif %}><summary>Comment préparer le tableau</summary>
+  <p>Une ligne par propriétaire et par lot. Colonnes possibles, dans l'ordre que vous voulez : {{ colonnes|join:", " }}. Seules lot, nom et depuis sont obligatoires.</p>
+  <ul>
+    <li><strong>depuis</strong> : date d'achat, JJ/MM/AAAA.</li>
+    <li><strong>type</strong> : physique (par défaut) ou morale, pour une société.</li>
+    <li><strong>part</strong> : vide pour le lot entier, 1/2 chacun pour un couple. Mettez la colonne au format texte : un tableur change 1/2 en date.</li>
+    <li><strong>nature</strong> : vide en général ; sinon indivision, usufruit ou nue-propriété.</li>
+    <li>Une personne qui a plusieurs lots : même nom et même prénom à chaque ligne, coordonnées une seule fois.</li>
+  </ul>
+</details>
+<form method="post">{% csrf_token %}{{ form.as_p }}
+  <div class="actions">
+    <button type="submit" name="verifier"{% if resultat %} class="second"{% endif %}>Vérifier le tableau</button>
+    {% if resultat %}<button type="submit" name="enregistrer">Enregistrer ces {{ resultat|length }} lots</button>{% endif %}
+  </div>
+</form>
+{% if resultat %}
+<h2>Tableau lu : à relire avant d'enregistrer</h2>
+{% if absents %}<p><strong>Lots absents du tableau</strong>, qui resteront sans propriétaire : {% for lot in absents %}{{ lot.numero }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+<table>
+  <thead><tr><th>Lot</th><th>Propriétaires</th><th>Depuis le</th></tr></thead>
+  <tbody>{% for lot, titres, date in resultat %}
+    <tr><td>{{ lot.numero }}</td><td>{% for t in titres %}{{ t.personne }}{% if t.part != 1 %} ({{ t.part }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</td><td>{{ date|date:"d/m/Y" }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

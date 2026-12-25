@@ -6,7 +6,7 @@ from django.db import models
 from django.template.defaultfilters import filesizeformat
 
 from documents.metadonnees import sans_metadonnees
-from documents.models import Document, empreinte_sha256, volume_occupe
+from documents.models import Document, Visibilite, empreinte_sha256, volume_occupe
 from documents.validation import detecter_type
 
 
@@ -96,6 +96,14 @@ class RemplacementForm(forms.Form):
         fichier = self.cleaned_data["fichier"]
         self.type_mime = valider_fichier(fichier)
         return sans_metadonnees(fichier, self.type_mime)
+
+
+class VisibiliteForm(forms.Form):
+    visibilite = forms.ChoiceField(label="Visible par", widget=forms.RadioSelect)
+
+    def __init__(self, *args, visibilites, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["visibilite"].choices = [(v, lib) for v, lib in Visibilite.choices if v in visibilites]
 
 
 class RaisonRetrait(models.TextChoices):

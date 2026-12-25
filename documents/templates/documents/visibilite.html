@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titre %}Qui voit ce document — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'documents:liste' %}">← Retour aux documents</a>{% endblock %}
+{% block contenu %}
+<h1>Qui voit « {{ document.titre }} » ?</h1>
+<p class="explication">Aujourd'hui : {{ document.get_visibilite_display }}. L'effet est immédiat{% if versions %}, aussi pour {{ versions|length }} version{{ versions|length|pluralize }} précédente{{ versions|length|pluralize }}{% endif %}. Une personne qui a déjà téléchargé le document garde sa copie.</p>
+<form method="post">{% csrf_token %}
+  <div class="champ">{{ form.visibilite.errors }}<fieldset><legend>{{ form.visibilite.label }}</legend>{{ form.visibilite }}</fieldset></div>
+  <button type="submit">Enregistrer</button>
+</form>
+<p><a class="bouton second" href="{% url 'documents:liste' %}">Annuler</a></p>
+{% endblock %}

@@ -18,6 +18,7 @@ urlpatterns = [
     # Ancienne adresse du lexique (liens déjà envoyés) : l'ancre suit la redirection.
     path("mots/", RedirectView.as_view(pattern_name="aide"), name="mots"),
     path("lots/", copro_views.liste_lots, name="lots"),
+    path("proprietaires/", include("copro.urls_proprietaires")),
     path("copropriete/", copro_views.identite, name="identite"),
     path("incidents/", include("incidents.urls")),
     path("documents/", include("documents.urls")),

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titre %}{{ personne }} — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'proprietaires:liste' %}">← Retour aux propriétaires</a>{% endblock %}
+{% block contenu %}
+<h1>{{ personne }}</h1>
+<p class="explication">{{ personne.get_type_display }}. Coordonnées personnelles, réservées à la gestion de la copropriété.</p>
+<dl>
+  <dt>Adresse mail</dt><dd>{{ personne.email|default:"Non renseignée" }}</dd>
+  <dt>Téléphone</dt><dd>{{ personne.telephone|default:"Non renseigné" }}</dd>
+  <dt>Adresse postale</dt><dd>{{ personne.adresse_postale|default:"Non renseignée"|linebreaksbr }}</dd>
+</dl>
+{% if modifiable %}<div class="actions">
+  <a class="bouton" href="{% url 'proprietaires:modifier_personne' personne.pk %}">Modifier</a>
+  {% if supprimable %}<form method="post" action="{% url 'proprietaires:supprimer_personne' personne.pk %}">{% csrf_token %}<button type="submit" class="second">Supprimer cette fiche</button></form>{% endif %}
+</div>{% endif %}
+<h2>Lots</h2>
+<ul class="liste-courte">
+  {% for d in detentions %}
+  <li><strong>{{ d.lot }}</strong><span class="meta">{{ d.get_nature_display }}, {{ d.quote_part }} · depuis le {{ d.debut|date:"d/m/Y" }}{% if d.fin %}, jusqu'au {{ d.fin|date:"d/m/Y" }}{% endif %}</span></li>
+  {% empty %}
+  <li>Aucun lot.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

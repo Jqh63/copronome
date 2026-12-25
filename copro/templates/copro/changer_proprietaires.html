@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titre %}Changer les propriétaires — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'proprietaires:liste' %}">← Retour aux propriétaires</a>{% endblock %}
+{% block contenu %}
+<h1>Lot {{ lot.numero }} : nouveaux propriétaires</h1>
+<p class="explication">Pour une vente, une donation ou une succession. Les propriétaires actuels le restent jusqu'à la veille, puis passent dans l'historique.</p>
+<p>Aujourd'hui : {% for d in actuels %}<strong>{{ d.personne }}</strong>{% if not forloop.last %}, {% endif %}{% empty %}<strong>inconnu</strong>{% endfor %}.</p>
+{% if changement %}<p><a class="bouton second" href="{% url 'proprietaires:annuler' lot.pk %}">Annuler le dernier changement</a></p>{% endif %}
+<p>La personne n'est pas dans la liste ? <a href="{% url 'proprietaires:ajouter_personne' %}">Ajoutez-la d'abord</a>.</p>
+<form method="post">{% csrf_token %}{{ titulaires.management_form }}
+  {{ form.non_field_errors }}{{ titulaires.non_form_errors }}
+  <div class="champ">{{ form.lots.errors }}<fieldset><legend>{{ form.lots.label }}</legend>{{ form.lots }}</fieldset></div>
+  <div class="champ">{{ form.date.errors }}{{ form.date.label_tag }}{{ form.date }}<span class="helptext">{{ form.date.help_text }}</span></div>
+  {% for bloc in titulaires %}
+  {% if forloop.counter == 3 %}<details class="plus"{% if titulaires.is_bound %} open{% endif %}><summary>Plus de deux propriétaires</summary>{% endif %}
+  <div class="champ"><fieldset><legend>Propriétaire {{ forloop.counter }}</legend></fieldset>{{ bloc.as_p }}</div>
+  {% if forloop.last %}</details>{% endif %}
+  {% endfor %}
+  <button type="submit">Enregistrer</button>
+</form>
+<p><a class="bouton second" href="{% url 'proprietaires:liste' %}">Abandonner</a></p>
+{% endblock %}
