@@ -15,7 +15,7 @@ Lu sur Légifrance le 2026-11-27.
 L'effacement anonymise la fiche au lieu de la supprimer : l'historique des
 lots (qui a détenu quoi, quand) garde ses dates, sans nom ni coordonnées.
 Le compte qui n'a servi qu'à son accès de copropriétaire, éteint depuis la vente,
-part avec elle ; une personne liée à un autre compte actif (membre du conseil
+est vidé avec elle ; une personne liée à un autre compte actif (membre du conseil
 syndical…) n'est jamais effacée (signalée à part).
 
 Hors purge : les noms et adresses des feuilles de présence d'AG (`ag.Votant`),
@@ -23,6 +23,8 @@ copie figée gardée sans limite comme le procès-verbal, dont la feuille est un
 annexe (décret n° 67-223, art. 17 et 33, lus sur Légifrance le 2026-12-23).
 """
 
+from allauth.account.models import EmailAddress
+from allauth.mfa.models import Authenticator
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
@@ -88,10 +90,23 @@ def candidates(aujourdhui=None):
     return a_effacer, bloquees
 
 
+def _vider(compte):
+    """Compte sans adresse, sans accès et sans connexion possible. Vidé et non
+    supprimé : le journal des problèmes, en ajout seul en base, garde son auteur."""
+    compte.affectations.all().delete()
+    EmailAddress.objects.filter(user=compte).delete()
+    Authenticator.objects.filter(user=compte).delete()
+    compte.username = f"compte-efface-{compte.pk}"
+    compte.email = compte.first_name = compte.last_name = ""
+    compte.is_active = False
+    compte.set_unusable_password()
+    compte.save()
+
+
 @transaction.atomic
 def effacer(personne, fin, aujourdhui):
-    # Les signalements et le journal restent, sans lien vers le compte.
-    comptes_de_coproprietaire(personne).delete()
+    for compte in list(comptes_de_coproprietaire(personne)):
+        _vider(compte)
     Invitation.objects.filter(personne=personne).delete()
     personne.nom = "Personne effacée"
     personne.prenom = ""

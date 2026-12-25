@@ -5,6 +5,7 @@ import re
 from unittest import mock
 
 import pytest
+from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -225,14 +226,19 @@ def test_acces_vivant_non_double(client, fiche):
 def test_purge_efface_le_compte_avec_la_fiche(client):
     compte = coproprietaire(fin=datetime.date(2021, 1, 1))
     personne = compte.affectations.get().personne
+    EmailAddress.objects.create(user=compte, email="copro@example.org", verified=True, primary=True)
     Invitation.creer("copro@example.org", Role.COPROPRIETAIRE, personne=personne)
     incident = Incident.objects.create(titre="Fuite", description="x", signale_par=compte)
     journaliser(incident, Evenement.Type.CREATION, compte)
     purger(datetime.date(2030, 1, 1), appliquer=True)
     personne.refresh_from_db()
     incident.refresh_from_db()
-    assert personne.efface_le and incident.signale_par is None and incident.evenements.count() == 1
-    assert not get_user_model().objects.filter(email="copro@example.org").exists()
+    compte.refresh_from_db()
+    # Le journal du problème, protégé en base, garde son auteur : un compte vide.
+    assert personne.efface_le and incident.evenements.get().auteur == compte
+    assert (compte.email, compte.username) == ("", f"compte-efface-{compte.pk}")
+    assert not compte.is_active and not compte.has_usable_password()
+    assert not compte.affectations.exists() and not EmailAddress.objects.filter(user=compte).exists()
     assert not Invitation.objects.exists()
 
 
