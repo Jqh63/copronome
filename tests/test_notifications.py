@@ -109,7 +109,7 @@ def test_recap_le_lundi_une_seule_fois_et_seulement_a_qui_a_quelque_chose(equipe
     corps = mail.outbox[0].body
     assert "Problèmes en cours : 2, dont 1 urgent(s)." in corps
     assert "URGENT — Porte du hall" in corps
-    assert "Relances du syndic à faire :" in corps and "Ascenseur" in corps
+    assert "Relances à faire :" in corps and "Ascenseur" in corps
     assert "Ancien" not in corps
 
 

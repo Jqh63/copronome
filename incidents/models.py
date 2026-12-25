@@ -23,8 +23,10 @@ def _chemin_photo(instance, nom):
 
 
 class Statut(models.TextChoices):
+    # Libellés neutres : le syndic peut être un copropriétaire qui se sert de
+    # l'application, et transmet alors le problème à une entreprise.
     NOUVEAU = "nouveau", "Nouveau"
-    TRANSMIS = "transmis", "Transmis au syndic"
+    TRANSMIS = "transmis", "Transmis"
     EN_COURS = "en_cours", "En cours"
     RESOLU = "resolu", "Résolu"
     CLOS = "clos", "Clos"
@@ -48,7 +50,7 @@ class Incident(models.Model):
     lot = models.ForeignKey(Lot, null=True, blank=True, on_delete=models.PROTECT)
     prestataire = models.CharField(max_length=200, blank=True)
     transmis_syndic_le = models.DateField(null=True, blank=True, editable=False)
-    relance_prevue_le = models.DateField(null=True, blank=True, help_text="Date de relance du syndic")
+    relance_prevue_le = models.DateField(null=True, blank=True, help_text="Date de relance")
     signale_par = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+", editable=False
     )
@@ -88,9 +90,9 @@ class Evenement(models.Model):
         CREATION = "creation", "Création"
         COMMENTAIRE = "commentaire", "Commentaire"
         STATUT = "statut", "Changement de statut"
-        TRANSMISSION = "transmission", "Transmission au syndic"
-        RELANCE = "relance", "Relance du syndic"
-        REPONSE_SYNDIC = "reponse_syndic", "Réponse du syndic"
+        TRANSMISSION = "transmission", "Transmission (syndic ou entreprise)"
+        RELANCE = "relance", "Relance"
+        REPONSE_SYNDIC = "reponse_syndic", "Réponse reçue"
 
     incident = models.ForeignKey(Incident, on_delete=models.PROTECT, related_name="evenements")
     type = models.CharField(max_length=20, choices=Type.choices)

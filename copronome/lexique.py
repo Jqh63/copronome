@@ -77,8 +77,8 @@ MOTS = (
     ),
     Mot(
         "transmis",
-        "Transmis au syndic",
-        "Le problème a été confié au syndic, chargé de faire intervenir une entreprise. "
+        "Transmis",
+        "Le problème a été confié à qui doit agir : le syndic, ou l'entreprise qui interviendra. "
         "Le suivi du problème garde la date de transmission et les relances.",
     ),
     Mot(
