@@ -1,6 +1,23 @@
 from django import forms
 from django.contrib.auth.password_validation import validate_password
 
+from copro.models import Batiment
+
+
+class InvitationForm(forms.Form):
+    email = forms.EmailField(label="Adresse mail", max_length=150)  # = nom de compte de Django
+    role = forms.ChoiceField(label="Rôle")
+    batiment = forms.ModelChoiceField(
+        label="Bâtiment",
+        queryset=Batiment.objects.all(),
+        required=False,
+        empty_label="Toute la copropriété",
+    )
+
+    def __init__(self, *args, roles, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["role"].choices = [(r.value, r.label) for r in roles]
+
 
 class AcceptationInvitationForm(forms.Form):
     mot_de_passe = forms.CharField(label="Mot de passe", widget=forms.PasswordInput, strip=False)

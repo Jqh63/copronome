@@ -13,9 +13,14 @@ from audit.models import Action, journaliser
 
 
 def _verrouiller(invitation):
-    """Relit l'invitation sous verrou : deux envois simultanés du même lien
-    ne peuvent pas la consommer deux fois."""
-    return Invitation.objects.select_for_update().filter(pk=invitation.pk, utilisee_le__isnull=True).first()
+    """Relit l'invitation sous verrou : deux envois simultanés du même lien ne
+    peuvent pas la consommer deux fois, et une annulation (échéance ramenée à
+    maintenant) passée entre-temps l'emporte."""
+    return (
+        Invitation.objects.select_for_update()
+        .filter(pk=invitation.pk, utilisee_le__isnull=True, expire_le__gt=timezone.now())
+        .first()
+    )
 
 
 def _affecter(invitation, utilisateur):

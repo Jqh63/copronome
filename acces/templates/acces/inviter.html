@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titre %}Inviter — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'membres:liste' %}">← Retour aux membres</a>{% endblock %}
+{% block contenu %}
+<h1>Inviter quelqu'un</h1>
+<p class="explication">La personne reçoit un mail avec un lien valable 7 jours, utilisable une seule fois, pour choisir son mot de passe.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Envoyer l'invitation</button></form>
+<h2>Que permet chaque rôle ?</h2>
+<dl>
+  <dt>Membre du conseil syndical</dt><dd>Lit tout sauf le journal et cette liste ; ajoute problèmes, documents, échéances, rendez-vous, relevés d'eau et assemblées.</dd>
+  <dt>Président du conseil syndical</dt><dd>Lit et modifie tout, et gère les accès. Le journal reste en lecture seule.</dd>
+  <dt>Contrôleur des comptes</dt><dd>Lit les documents de comptabilité, les assemblées et les relevés d'eau.</dd>
+  <dt>Syndic non professionnel</dt><dd>Gère la copropriété comme le président, sans les documents réservés au conseil syndical et sans donner d'accès.</dd>
+</dl>
+{% endblock %}

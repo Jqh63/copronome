@@ -8,14 +8,11 @@ n'existe ni aucune invitation président en attente vers une autre adresse ;
 ensuite, le président invite depuis l'application.
 """
 
-from django.conf import settings
-from django.core.mail import send_mail
 from django.core.management.base import BaseCommand, CommandError
-from django.urls import reverse
 from django.utils import timezone
 
+from acces.membres import envoyer_invitation
 from acces.models import Affectation, Invitation, Role
-from copro.identite import espace, expediteur, nom_affiche, pied_de_mail
 from copro.models import Batiment
 
 
@@ -55,24 +52,12 @@ class Command(BaseCommand):
                     "Une invitation président est en attente pour une autre adresse "
                     f"(expire le {attente.expire_le:%d/%m/%Y}) : attendez son acceptation ou son expiration."
                 )
-        url = url or settings.URL_PUBLIQUE or "http://localhost:8000"
         bat = None
         if batiment:
             bat = Batiment.objects.filter(nom=batiment).first()
             if bat is None:
                 raise CommandError(f"Bâtiment inconnu : {batiment}")
-        invitation, jeton = Invitation.creer(email, role, batiment=bat)
-        lien = url.rstrip("/") + reverse("accepter_invitation", args=[jeton])
-        send_mail(
-            f"Invitation : {nom_affiche()}",
-            f"Vous êtes invité·e sur {espace()} "
-            f"({invitation.get_role_display()}).\n\n"
-            f"Créez votre compte avec ce lien, valable 7 jours et utilisable une seule fois :\n{lien}\n\n"
-            f"Vous n'attendiez pas cette invitation ? Ignorez ce mail : sans le lien, rien n'est créé.\n\n"
-            + pied_de_mail(),
-            expediteur(),
-            [invitation.email],
-        )
+        invitation = envoyer_invitation(email, role, batiment=bat, url=url)
         self.stdout.write(
             self.style.SUCCESS(
                 f"Invitation envoyée à {invitation.email} (expire le {invitation.expire_le:%d/%m/%Y})."

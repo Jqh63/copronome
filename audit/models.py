@@ -23,6 +23,8 @@ class Action(models.TextChoices):
     MOT_DE_PASSE_REINITIALISE = "mot_de_passe_reinitialise", "Mot de passe réinitialisé"
     INVITATION_CREEE = "invitation_creee", "Invitation créée"
     INVITATION_ACCEPTEE = "invitation_acceptee", "Invitation acceptée"
+    INVITATION_ANNULEE = "invitation_annulee", "Invitation annulée"
+    ACCES_RETIRE = "acces_retire", "Accès retiré"
     DOCUMENT_DEPOSE = "document_depose", "Document déposé"
     DOCUMENT_REMPLACE = "document_remplace", "Document remplacé"
     DOCUMENT_RETIRE = "document_retire", "Document retiré"
