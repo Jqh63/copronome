@@ -95,7 +95,7 @@ VISIBILITE_DOCUMENTS = {
 }
 
 
-# Documents que la loi réserve au conseil syndical et qui nomment des personnes
+# Documents qu'un décret réserve au conseil syndical et qui nomment des personnes
 # (décret n° 2019-502, art. 3, lu sur Légifrance le 2026-12-25 : liste des
 # copropriétaires, assignations et décisions de justice, relevés bancaires) :
 # jamais lus par un copropriétaire, même déposés « tous » par erreur.

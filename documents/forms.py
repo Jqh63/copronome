@@ -32,7 +32,9 @@ def renseigner_fichier(document, fichier, type_mime):
     document.fichier = fichier  # renommé par upload_to (nom aléatoire)
 
 
-RESERVE_AU_CONSEIL = "Cette catégorie est réservée au conseil syndical par la loi : elle nomme des personnes."
+RESERVE_AU_CONSEIL = (
+    "Cette catégorie nomme des personnes : un décret (n° 2019-502, art. 3) la réserve au conseil syndical."
+)
 
 
 class DocumentForm(forms.ModelForm):
