@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load jours %}
+{% block titre %}Envois — {{ nom_instance }}{% endblock %}
+{% block retour %}{% if pv %}<a class="retour" href="{% url 'ag:proces_verbal' assemblee.pk %}">← Retour au procès-verbal</a>{% else %}<a class="retour" href="{% url 'ag:convocation' assemblee.pk %}">← Retour à la convocation</a>{% endif %}{% endblock %}
+{% block contenu %}
+<h1>{% if pv %}Envois du procès-verbal{% else %}Envois de la convocation{% endif %}</h1>
+<p class="explication">{{ assemblee.titre }}. L'application n'envoie rien : elle garde la trace de ce que vous avez envoyé.</p>
+{% if obstacle %}<p class="avertissement">{{ obstacle }}</p>{% endif %}
+{% if limite %}
+{% if pv %}
+<p class="explication">À notifier au plus tard le <strong>{{ limite|jour:"nom" }}</strong>, un mois après l'assemblée, à ceux qui ont voté contre une décision et à ceux qui n'ont pas participé. Chacun a ensuite deux mois pour la contester ; sans envoi, ce délai ne commence pas pour lui (loi du 10 juillet 1965, art. 42 ; décret du 17 mars 1967, art. 18).</p>
+<p class="explication">Envoi valable : recommandé électronique, ou recommandé papier pour ceux qui l'ont demandé (art. 64 et 64-1). La remise en main propre n'est prévue que pour la convocation (art. 64-3).</p>
+{% else %}
+<p class="explication">Chacun doit l'avoir reçue au plus tard le <strong>{{ limite|jour:"nom" }}</strong> : avis électronique, première présentation du recommandé papier ou remise en main propre (décret du 17 mars 1967, art. 9, 64, 64-1 et 64-3).</p>
+{% endif %}
+{% endif %}
+{% if sans_fiche %}<p class="avertissement">À suivre hors de l'application, car sans lien avec une fiche : {% for votant in sans_fiche %}{{ votant.nom }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+<p><strong>{{ envoyes|length }}</strong> envoi{{ envoyes|length|pluralize }} noté{{ envoyes|length|pluralize }}, <strong>{{ a_envoyer|length }}</strong> à faire.</p>
+{% if envoyes %}
+<h2>Déjà envoyé</h2>
+<ul class="liste-courte">
+{% for d in envoyes %}
+  <li>{% if peut_ecrire %}<a href="{% url 'ag:modifier_envoi' d.envoi.pk %}">{{ d.personne }}</a>{% else %}<strong>{{ d.personne }}</strong>{% endif %}
+    <span class="meta">{{ d.envoi.get_moyen_display }}, envoyé le {{ d.envoi.envoye_le|jour }}{% if d.envoi.reference %}, n° {{ d.envoi.reference }}{% endif %}</span>
+    <span class="meta">{% if d.envoi.notifie_le %}Présenté le {{ d.envoi.notifie_le|jour }}{% if d.contestable_jusquau %} ; peut contester jusqu'au {{ d.contestable_jusquau|jour }}{% endif %}{% else %}Date de présentation à compléter{% endif %}</span>
+    <span class="meta">{% if d.preuve_lisible %}Preuve : <a href="{% url 'documents:telecharger' d.envoi.preuve_id %}">{{ d.envoi.preuve.titre }}</a>{% elif d.envoi.preuve_id %}Preuve notée, que vous ne pouvez pas ouvrir{% else %}Aucune preuve jointe{% endif %}</span>
+    {% if d.tardif %}<p class="avertissement">{% if pv %}Présenté plus d'un mois après l'assemblée.{% else %}Présenté trop tard pour respecter les 21 jours : sauf urgence, l'assemblée peut être annulée.{% endif %}</p>{% endif %}
+  </li>
+{% endfor %}
+</ul>
+{% if pv %}<p class="explication">Si la date de fin tombe un jour férié, elle est reportée au jour ouvrable suivant (code de procédure civile, art. 642).</p>{% endif %}
+{% endif %}
+{% if not form %}
+{% if a_envoyer %}<h2>À envoyer</h2><ul>{% for d in a_envoyer %}<li>{{ d.personne }}{% if d.raisons %} : {{ d.raisons|join:" ; " }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% elif a_envoyer or facultatifs %}
+<h2>Noter un envoi</h2>
+{% if pv and facultatifs %}<p class="explication">Ceux qui doivent le recevoir sont cochés, avec la raison. Rien n'empêche de l'envoyer aussi aux autres.</p>{% endif %}
+<p class="explication">Pour les recommandés, le numéro de chacun se note ensuite, en touchant son nom.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Noter ces envois</button></form>
+{% elif not envoyes %}<p class="vide">{% if pv %}Aucun copropriétaire sur la feuille de présence.{% else %}Aucun propriétaire enregistré : saisissez-les d'abord dans « Propriétaires ».{% endif %}</p>{% endif %}
+{% endblock %}

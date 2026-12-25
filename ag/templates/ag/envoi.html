@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titre %}Envoi — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{{ retour }}">← Retour aux envois</a>{% endblock %}
+{% block contenu %}
+<h1>{{ envoi.get_nature_display }} : {{ envoi.personne }}</h1>
+<p class="explication">{{ envoi.assemblee.titre }}. Complétez la date de présentation et la preuve quand elles arrivent.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Enregistrer</button></form>
+<details class="plus"><summary>Cet envoi n'a pas eu lieu</summary>
+  <form method="post" action="{% url 'ag:effacer_envoi' envoi.pk %}">{% csrf_token %}<button type="submit" class="second">Effacer cet envoi</button></form>
+</details>
+{% endblock %}
