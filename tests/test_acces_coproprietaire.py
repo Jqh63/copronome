@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from acces.models import Affectation, Invitation, Role
 from audit.models import JournalAudit
-from copro.models import Detention, Personne
+from copro.models import Batiment, Detention, PartieCommune, Personne
 from copro.purge import purger
 from incidents import views_signalements
 from incidents.models import Evenement, Incident, Statut, journaliser
@@ -114,6 +114,37 @@ def test_limite_par_jour(client, copro, monkeypatch):
     Incident.objects.filter(pk=ancien.pk).update(cree_le=timezone.now() - datetime.timedelta(days=2))
     assert [_signaler(client).status_code for _ in range(3)] == [302, 302, 400]
     assert Incident.objects.count() == 3
+
+
+@pytest.fixture
+def limite(client):
+    """Copropriétaire dont l'accès est limité au bâtiment A ; il existe un bâtiment B."""
+    a, b = Batiment.objects.create(nom="A"), Batiment.objects.create(nom="B")
+    compte = coproprietaire("limite@example.org", "8", batiment=a)
+    client.force_login(compte)
+    return compte, a, b
+
+
+def test_limite_a_un_batiment_ne_signale_pas_ailleurs(client, limite):
+    _, a, b = limite
+    hall_a = PartieCommune.objects.create(nom="Hall A", batiment=a)
+    hall_b = PartieCommune.objects.create(nom="Hall B", batiment=b)
+    page = client.get(reverse("signalements:creer")).content.decode()
+    assert "Hall A" in page
+    assert "Hall B" not in page
+    assert _signaler(client, batiment=b.pk).status_code == 400
+    assert _signaler(client, batiment=a.pk, partie_commune=hall_b.pk).status_code == 400
+    assert not Incident.objects.exists()
+    assert _signaler(client, batiment=a.pk, partie_commune=hall_a.pk).status_code == 302
+    assert Incident.objects.get().batiment == a
+
+
+def test_batiment_relu_sous_verrou(client, limite, monkeypatch):
+    """Accès réduit au bâtiment A pendant l'envoi : la liste affichée ne suffit pas."""
+    _, _, b = limite
+    monkeypatch.setattr(views_signalements, "batiments_visibles", lambda *a: None, raising=False)
+    assert _signaler(client, batiment=b.pk).status_code == 403
+    assert not Incident.objects.exists()
 
 
 def test_droit_relu_sous_verrou(client, copro):

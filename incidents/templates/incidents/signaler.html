@@ -8,13 +8,14 @@
   {{ form.non_field_errors }}
   {% include "incidents/champ.html" with champ=form.titre %}
   {% include "incidents/champ.html" with champ=form.partie_commune %}
+  {% if form.batiment_en_tete %}{% include "incidents/champ.html" with champ=form.batiment %}{% endif %}
   <p class="avertissement">Fuite en cours, danger, personne bloquée ? Choisissez « Urgent », puis prévenez aussi le syndic par téléphone.</p>
   {% include "incidents/champ.html" with champ=form.priorite %}
   {% include "incidents/champ.html" with champ=form.photo %}
-  <details class="plus"{% if form.description.errors or form.batiment.errors %} open{% endif %}>
+  <details class="plus"{% if form.description.errors or form.batiment.errors and not form.batiment_en_tete %} open{% endif %}>
     <summary>Plus de précisions (facultatif)</summary>
     {% include "incidents/champ.html" with champ=form.description %}
-    {% include "incidents/champ.html" with champ=form.batiment %}
+    {% if not form.batiment_en_tete %}{% include "incidents/champ.html" with champ=form.batiment %}{% endif %}
   </details>
   <button type="submit">Envoyer le signalement</button>
 </form>

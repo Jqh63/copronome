@@ -13,7 +13,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from acces.droits import ECRIRE, LIRE, exige, verifier
+from acces.droits import ECRIRE, LIRE, batiments_visibles, exige, verifier
 from incidents.forms import SignalementForm
 from incidents.models import Evenement, Incident, journaliser
 from incidents.notifications import prevenir_nouveau
@@ -58,17 +58,21 @@ def photo(request, pk):
 
 @exige(ECRIRE, "signalements")
 def creer(request):
-    form = SignalementForm(request.POST or None, request.FILES or None)
+    form = SignalementForm(
+        request.POST or None,
+        request.FILES or None,
+        batiments_visibles=batiments_visibles(request.user, ECRIRE, "signalements"),
+    )
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             # Verrou sur le compte : des envois simultanés ne passent pas la
             # limite, et le droit se relit une fois le verrou obtenu.
             auteur = get_user_model().objects.select_for_update().get(pk=request.user.pk)
-            verifier(auteur, ECRIRE, "signalements")
+            incident = form.save(commit=False)
+            incident.signale_par = auteur
+            verifier(auteur, ECRIRE, "signalements", incident)
             depuis = timezone.now() - datetime.timedelta(days=1)
             if Incident.objects.filter(signale_par=auteur, cree_le__gt=depuis).count() < MAX_PAR_JOUR:
-                incident = form.save(commit=False)
-                incident.signale_par = auteur
                 incident.save()
                 journaliser(incident, Evenement.Type.CREATION, auteur)
                 transaction.on_commit(lambda: prevenir_nouveau(incident))
