@@ -17,6 +17,7 @@ class EcheanceForm(forms.ModelForm):
             "batiment",
             "partie_commune",
             "notes",
+            "au_carnet",
         ]
         widgets = {"prochaine_le": forms.DateInput(attrs={"type": "date"})}
         labels = {
@@ -24,6 +25,7 @@ class EcheanceForm(forms.ModelForm):
             "rappel_jours": "Rappel, en jours avant",
             "reference": "Référence",
             "batiment": "Bâtiment",
+            "au_carnet": "Inscrire au carnet d'entretien",
         }
 
     def __init__(self, *args, batiments_visibles=None, **kwargs):
@@ -45,11 +47,17 @@ class RealisationForm(forms.Form):
         validators=BORNES_DATE,
         widget=forms.DateInput(attrs={"type": "date"}),
     )
+    entreprise = forms.CharField(
+        label="Entreprise",
+        max_length=200,
+        required=False,
+        help_text="Qui l'a fait. Reprise au carnet d'entretien si l'échéance y est inscrite.",
+    )
     note = forms.CharField(
         label="Note",
         widget=forms.Textarea,
         required=False,
-        help_text="Facultatif : entreprise, n° de rapport…",
+        help_text="Facultatif : n° de rapport, remarque… Jamais reprise au carnet d'entretien.",
     )
 
     def clean_realisee_le(self):

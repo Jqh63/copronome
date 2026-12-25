@@ -6,6 +6,7 @@ from django.views.generic import RedirectView
 
 from copro import views as copro_views
 from copronome import views
+from echeances import carnet as vues_carnet
 
 # La connexion à l'admin passe par allauth (second facteur compris).
 admin.site.login = secure_admin_login(admin.site.login)
@@ -23,6 +24,7 @@ urlpatterns = [
     path("incidents/", include("incidents.urls")),
     path("documents/", include("documents.urls")),
     path("echeances/", include("echeances.urls")),
+    path("carnet/", vues_carnet.page, name="carnet"),
     path("eau/", include("eau.urls")),
     path("agenda/", include("agenda.urls")),
     path("journal/", include("audit.urls")),

@@ -45,6 +45,10 @@ class Echeance(models.Model):
         TRAVAUX = "travaux", "Travaux et plan pluriannuel"
         AUTRE = "autre", "Autre"
 
+    # Types que le carnet d'entretien reprend (echeances.carnet) : un mandat ou
+    # une assemblée n'y ont pas leur place.
+    TYPES_CARNET = (Type.ASSURANCE, Type.CONTRAT, Type.CONTROLE, Type.TRAVAUX)
+
     titre = models.CharField(max_length=200)
     type = models.CharField(max_length=20, choices=Type.choices)
     prochaine_le = models.DateField("prochaine échéance", validators=BORNES_DATE)
@@ -60,6 +64,15 @@ class Echeance(models.Model):
         Batiment, null=True, blank=True, on_delete=models.PROTECT, help_text="Vide = toute la copropriété"
     )
     partie_commune = models.ForeignKey(PartieCommune, null=True, blank=True, on_delete=models.PROTECT)
+    # Faux par défaut : le titre et la référence, écrits pour le conseil
+    # syndical, ne deviennent lisibles de tous que sur un geste.
+    au_carnet = models.BooleanField(
+        "inscrire au carnet d'entretien",
+        default=False,
+        db_default=False,
+        help_text="Tous les copropriétaires liront le titre, la référence, les dates et l'entreprise. "
+        "Les notes n'y figurent jamais.",
+    )
     active = models.BooleanField(default=True, editable=False)
     rappel_envoye_pour = models.DateField(null=True, blank=True, editable=False)
     cree_le = models.DateTimeField(auto_now_add=True)
@@ -71,7 +84,15 @@ class Echeance(models.Model):
     def __str__(self):
         return self.titre
 
+    @property
+    def peut_aller_au_carnet(self):
+        return self.type in self.TYPES_CARNET
+
     def clean(self):
+        if self.au_carnet and not self.peut_aller_au_carnet:
+            raise ValidationError(
+                {"au_carnet": "Seuls les contrôles, contrats, assurances et travaux vont au carnet."}
+            )
         source = self.partie_commune
         if source is not None and source.batiment_id is not None:
             if self.batiment_id is None:
@@ -103,6 +124,7 @@ class Realisation(models.Model):
     echeance = models.ForeignKey(Echeance, on_delete=models.PROTECT, related_name="realisations")
     realisee_le = models.DateField()
     pour_echeance_du = models.DateField(help_text="Échéance que cette réalisation solde")
+    entreprise = models.CharField(max_length=200, blank=True, default="", db_default="")
     note = models.TextField(blank=True)
     auteur = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
@@ -128,7 +150,7 @@ class Realisation(models.Model):
 
 
 @transaction.atomic
-def realiser(echeance, realisee_le, auteur, note=""):
+def realiser(echeance, realisee_le, auteur, note="", entreprise=""):
     """Seul chemin qui solde une échéance : journalise la réalisation, puis
     reporte la prochaine date (périodicité comptée depuis la réalisation)
     ou clôt une échéance ponctuelle."""
@@ -138,6 +160,7 @@ def realiser(echeance, realisee_le, auteur, note=""):
         echeance=echeance,
         realisee_le=realisee_le,
         pour_echeance_du=echeance.prochaine_le,
+        entreprise=entreprise,
         note=note,
         auteur=auteur,
     )

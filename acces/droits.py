@@ -31,6 +31,7 @@ DOMAINES = {
     "documents",
     "agenda",
     "echeances",
+    "carnet",  # carnet d'entretien : lecture seule, tirée des échéances qu'on y inscrit
     "eau",  # compteurs et relevés d'index d'eau
     "ag",
     "comptes",  # comptes utilisateurs, affectations, invitations
@@ -48,7 +49,7 @@ DOMAINES = {
 # larges que le sien. Une personne n'est rattachée à aucun bâtiment (elle a
 # souvent un parking ailleurs) : ses coordonnées ne se filtrent pas par bâtiment.
 DOMAINES_COPRO_ENTIERE = {"audit", "identite", "ag", "comptes", "personnes"}
-METIER = {"structure", "personnes", "incidents", "documents", "agenda", "echeances", "eau", "ag"}
+METIER = {"structure", "personnes", "incidents", "documents", "agenda", "echeances", "carnet", "eau", "ag"}
 
 # Table des droits par rôle : domaine -> actions. Reprend le tableau de l'ADR.
 # Les rôles syndic et copropriétaire n'ont encore aucun accès : leurs règles
@@ -67,7 +68,7 @@ DROITS = {
     Role.MEMBRE_CS: {d: {LIRE} for d in METIER}
     | {d: {LIRE, ECRIRE} for d in ("incidents", "documents", "agenda", "echeances", "eau", "ag")},
     # Contrôleur des comptes : lit les relevés qui fondent la clé eau.
-    Role.CONTROLEUR: {"documents": {LIRE}, "ag": {LIRE}, "eau": {LIRE}},
+    Role.CONTROLEUR: {"documents": {LIRE}, "ag": {LIRE}, "eau": {LIRE}, "carnet": {LIRE}},
     Role.SYNDIC: {},
     Role.COPROPRIETAIRE: {},
 }

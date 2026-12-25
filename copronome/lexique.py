@@ -93,6 +93,12 @@ MOTS = (
         "Copronome envoie un mail de rappel quelques jours avant.",
     ),
     Mot(
+        "carnet",
+        "Carnet d'entretien",
+        "La mémoire de l'immeuble : travaux importants et entreprises, contrats, assurances. "
+        "La loi demande au syndic de le tenir à la disposition des copropriétaires.",
+    ),
+    Mot(
         "controle",
         "Contrôle réglementaire",
         "Une vérification qu'un texte officiel impose à intervalles réguliers (celle de l'ascenseur, "

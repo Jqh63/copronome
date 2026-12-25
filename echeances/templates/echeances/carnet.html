@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titre %}Carnet d'entretien — {{ nom_instance }}{% endblock %}
+{% block contenu %}
+<h1>Carnet d'entretien</h1>
+<p class="explication">La mémoire de l'immeuble : travaux faits et prévus, contrats, assurances et contrôles. La loi prévoit que tout copropriétaire puisse le lire.</p>
+<dl>
+  <dt>Adresse de l'immeuble</dt><dd>{% if fiche.adresse %}{{ fiche.adresse|linebreaksbr }}{% else %}Non renseignée{% endif %}</dd>
+  <dt>Syndic en exercice</dt><dd>{{ fiche.syndic|default:"Non renseigné" }}</dd>
+</dl>
+{% for c in chapitres %}
+<h2>{{ c.batiment|default:"Toute la copropriété" }}</h2>
+{% if c.travaux_faits %}<h3>Travaux réalisés</h3>
+<ul class="liste-courte">{% for e, r in c.travaux_faits %}
+  <li><strong>{{ e.titre }}</strong><span class="meta">{{ r.realisee_le|date:"Y" }}{% if e.partie_commune %} · {{ e.partie_commune.nom }}{% endif %} · {{ r.entreprise|default:"entreprise non renseignée" }}</span></li>{% endfor %}
+</ul>{% endif %}
+{% if c.travaux_prevus %}<h3>Travaux prévus</h3>
+<ul class="liste-courte">{% for e in c.travaux_prevus %}
+  <li><strong>{{ e.titre }}</strong><span class="meta">{{ e.prochaine_le|date:"F Y" }}{% if e.partie_commune %} · {{ e.partie_commune.nom }}{% endif %}{% if e.reference %} · {{ e.reference }}{% endif %}</span></li>{% endfor %}
+</ul>{% endif %}
+{% if c.contrats %}<h3>Contrats d'entretien et de maintenance</h3>
+<ul class="liste-courte">{% for e in c.contrats %}
+  <li><strong>{{ e.titre }}</strong><span class="meta">échéance le {{ e.prochaine_le|date:"d/m/Y" }} · {{ e.reference|default:"référence non renseignée" }}</span></li>{% endfor %}
+</ul>{% endif %}
+{% if c.assurances %}<h3>Assurances</h3>
+<ul class="liste-courte">{% for e in c.assurances %}
+  <li><strong>{{ e.titre }}</strong><span class="meta">échéance le {{ e.prochaine_le|date:"d/m/Y" }} · {{ e.reference|default:"référence non renseignée" }}</span></li>{% endfor %}
+</ul>{% endif %}
+{% if c.controles %}<h3>Contrôles</h3>
+<ul class="liste-courte">{% for e, r in c.controles %}
+  <li><strong>{{ e.titre }}</strong><span class="meta">{% if r %}fait le {{ r.realisee_le|date:"d/m/Y" }}{% if r.entreprise %} par {{ r.entreprise }}{% endif %}{% else %}pas encore fait{% endif %}{% if e.active %} · prochain le {{ e.prochaine_le|date:"d/m/Y" }}{% endif %}</span></li>{% endfor %}
+</ul>{% endif %}
+{% empty %}
+<p>Rien n'est encore inscrit au carnet.</p>
+{% endfor %}
+{% if peut_inscrire %}
+<h2>Compléter le carnet</h2>
+<p class="explication">Le carnet se remplit depuis les <a href="{% url 'echeances:liste' %}">échéances</a> : ouvrez un contrôle, un contrat, une assurance ou des travaux, puis touchez « Inscrire au carnet d'entretien ». Pour des travaux anciens, créez une échéance « Travaux » à leur date, puis marquez-la réalisée avec le nom de l'entreprise. L'adresse et le syndic se saisissent dans la fiche « Copropriété ».</p>
+{% endif %}
+{% endblock %}

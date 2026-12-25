@@ -1,9 +1,12 @@
 from django.contrib import messages
+from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
-from acces.droits import ECRIRE, LIRE, batiments_visibles, exige, verifier
+from acces.droits import ECRIRE, LIRE, batiments_visibles, exige, peut, verifier
+from audit.models import Action, journaliser
 from echeances.controles_types import CONTROLES_TYPES, PAR_CODE
 from echeances.forms import EcheanceForm, RealisationForm
 from echeances.models import Echeance, realiser
@@ -44,6 +47,7 @@ def detail(request, pk):
             "realisations": echeance.realisations.select_related("auteur"),
             "form": RealisationForm(),
             "aujourdhui": timezone.localdate(),
+            "modifiable": peut(request.user, ECRIRE, "echeances", echeance),
         },
     )
 
@@ -61,7 +65,10 @@ def creer(request):
     if request.method == "POST" and form.is_valid():
         echeance = form.save(commit=False)
         verifier(request.user, ECRIRE, "echeances", echeance)
-        echeance.save()
+        with transaction.atomic():
+            echeance.save()
+            if echeance.au_carnet:
+                journaliser(Action.CARNET_MODIFIE, acteur=request.user, objet=echeance, inscrite=True)
         messages.success(request, f"Échéance « {echeance.titre} » créée.")
         return redirect("echeances:detail", pk=echeance.pk)
     return render(
@@ -70,6 +77,27 @@ def creer(request):
         {"form": form, "controles_types": CONTROLES_TYPES, "modele": modele},
         status=400 if form.errors else 200,
     )
+
+
+@exige(ECRIRE, "echeances")
+@require_POST
+def inscrire_au_carnet(request, pk):
+    """Inscrit l'échéance au carnet d'entretien (`inscrire=1`) ou l'en retire.
+    L'état voulu est dit, pas basculé : un double envoi ne défait rien."""
+    with transaction.atomic():
+        echeance = get_object_or_404(Echeance.objects.select_for_update(), pk=pk)
+        verifier(request.user, ECRIRE, "echeances", echeance)
+        inscrire = request.POST.get("inscrire") == "1"
+        if inscrire and not echeance.peut_aller_au_carnet:
+            messages.error(request, "Ce type d'échéance ne va pas au carnet d'entretien.")
+        elif inscrire != echeance.au_carnet:
+            echeance.au_carnet = inscrire
+            echeance.save(update_fields=["au_carnet"])
+            journaliser(Action.CARNET_MODIFIE, acteur=request.user, objet=echeance, inscrite=inscrire)
+            messages.success(
+                request, "Inscrite au carnet d'entretien." if inscrire else "Retirée du carnet d'entretien."
+            )
+    return redirect("echeances:detail", pk=pk)
 
 
 @exige(ECRIRE, "echeances")
@@ -97,6 +125,7 @@ def realiser_echeance(request, pk):
             "realisations": echeance.realisations.select_related("auteur"),
             "form": form,
             "aujourdhui": timezone.localdate(),
+            "modifiable": peut(request.user, ECRIRE, "echeances", echeance),
         },
         status=400,
     )
