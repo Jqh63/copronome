@@ -1,7 +1,10 @@
 from django import forms
 
-from ag.models import AssembleeGenerale, Majorite, Resolution, Votant, Vote
-from copro.models import CleRepartition
+from acces.droits import LIRE, filtre_documents, peut
+from ag.envois import MOYENS
+from ag.models import AssembleeGenerale, Envoi, Majorite, Resolution, Votant, Vote
+from copro.models import CleRepartition, Personne
+from documents.models import Document
 
 
 class AssembleeForm(forms.ModelForm):
@@ -165,3 +168,66 @@ class VoteForm(forms.Form):
             elif champ not in self.errors:
                 self.add_error(champ, "Vote manquant.")
         return donnees
+
+
+class EnvoiForm(forms.ModelForm):
+    """Un envoi déjà noté. Les règles (dates, moyens permis) sont dans `envois`."""
+
+    class Meta:
+        model = Envoi
+        fields = ["moyen", "envoye_le", "notifie_le", "reference", "preuve"]
+        widgets = {
+            "envoye_le": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "notifie_le": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        }
+
+    def __init__(self, *args, utilisateur, nature, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["moyen"].choices = [(m.value, m.label) for m in MOYENS[nature]]
+        actuelle = self.instance.preuve
+        if actuelle and not peut(utilisateur, LIRE, "documents", actuelle):
+            # Ni titre montré, ni preuve effacée par un compte qui ne la lit pas.
+            del self.fields["preuve"]
+            return
+        preuves = Document.objects.filter(
+            filtre_documents(utilisateur), retire_le__isnull=True, remplace_par__isnull=True
+        )
+        if actuelle:
+            preuves = preuves | Document.objects.filter(pk=actuelle.pk)
+        self.fields["preuve"].queryset = preuves
+        self.fields["preuve"].empty_label = "Aucune pour l'instant"
+
+    def _post_clean(self):
+        # Pas de contrôle du modèle ici : `envois` le fait sous verrou, et
+        # l'instance affichée ne doit pas changer sur un refus.
+        pass
+
+
+class ChoixDestinataires(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, personne):
+        destinataire = self.destinataires[personne.pk]
+        lots = f" (lots {', '.join(destinataire.lots)})" if destinataire.lots else ""
+        raisons = f" : {' ; '.join(destinataire.raisons)}" if destinataire.raisons else ""
+        return f"{personne}{lots}{raisons}"
+
+
+class EnvoisForm(EnvoiForm):
+    """Le même envoi, noté pour plusieurs personnes d'un coup."""
+
+    personnes = ChoixDestinataires(
+        Personne.objects.none(),
+        label="Envoyé à",
+        widget=forms.CheckboxSelectMultiple,
+        error_messages={"required": "Cochez au moins une personne."},
+    )
+
+    class Meta(EnvoiForm.Meta):
+        fields = ["moyen", "envoye_le", "notifie_le", "preuve"]
+
+    def __init__(self, *args, destinataires, **kwargs):
+        super().__init__(*args, **kwargs)
+        restants = {d.personne.pk: d for d in destinataires if d.envoi is None}
+        champ = self.fields["personnes"]
+        champ.destinataires = restants
+        champ.queryset = Personne.objects.filter(pk__in=restants)
+        champ.initial = [pk for pk, d in restants.items() if d.requis]

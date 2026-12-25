@@ -11,11 +11,14 @@ from django.views.decorators.http import require_POST
 
 from acces.droits import ECRIRE, LIRE, exige, peut, verifier
 from ag import convocation as regles_convocation
+from ag import envois as regles_envois
 from ag import proces_verbal as regles_pv
 from ag import seance
 from ag.forms import (
     AssembleeForm,
     ConvocationForm,
+    EnvoiForm,
+    EnvoisForm,
     FeuilleForm,
     ParticipationForm,
     ProcesVerbalForm,
@@ -29,6 +32,7 @@ from ag.models import (
     EXPLICATIONS_MAJORITE,
     AssembleeClose,
     AssembleeGenerale,
+    Envoi,
     Majorite,
     Resolution,
     Votant,
@@ -125,6 +129,8 @@ def _formulaire_assemblee(request, assemblee, titre):
         messages.success(request, f"« {assemblee.titre} » enregistrée.")
         if "date" in form.changed_data and assemblee.votants.exists():
             messages.warning(request, "La date a changé : refaites la feuille de présence.")
+        if "date" in form.changed_data and assemblee.envois.exists():
+            messages.warning(request, "La convocation déjà envoyée porte l'ancienne date.")
         return redirect("ag:detail", pk=assemblee.pk)
     return render(
         request,
@@ -276,6 +282,7 @@ def convocation(request, pk):
             "copropriete": Copropriete.courante(),
             "aujourdhui": timezone.localdate(),
             "peut_ecrire": _peut_ecrire(request, assemblee),
+            "peut_voir_envois": peut(request.user, LIRE, "personnes"),
         },
     )
 
@@ -315,6 +322,126 @@ def formulaire_vote(request, pk):
             "limite_formulaire": seance.date_limite_formulaire(assemblee.date) if assemblee.date else None,
         },
     )
+
+
+@exige(LIRE, "ag")
+def pouvoir(request, pk):
+    """Pouvoir vierge à imprimer (loi, art. 22 I ; décret, art. 15-1)."""
+    return render(
+        request,
+        "ag/pouvoir.html",
+        {"assemblee": _assemblee(request, pk), "copropriete": Copropriete.courante()},
+    )
+
+
+# Suivi des envois
+
+
+def _envois(request, pk, nature):
+    """Liste des destinataires, et formulaire pour noter un envoi groupé. Elle
+    nomme les copropriétaires : il faut aussi le droit de lire les personnes."""
+    assemblee = _assemblee(request, pk)
+    verifier(request.user, LIRE, "personnes")
+    peut_ecrire = peut(request.user, ECRIRE, "ag", assemblee)
+    if request.method == "POST":
+        verifier(request.user, ECRIRE, "ag", assemblee)
+    destinataires = regles_envois.destinataires(assemblee, nature)
+    obstacle = regles_envois.obstacle(assemblee, nature)
+    form = None
+    if peut_ecrire and not obstacle:
+        form = EnvoisForm(
+            request.POST or None, utilisateur=request.user, nature=nature, destinataires=destinataires
+        )
+        if request.method == "POST" and form.is_valid():
+            valeurs = dict(form.cleaned_data)
+            try:
+                nombre = regles_envois.noter(
+                    assemblee, nature, valeurs.pop("personnes"), valeurs, request.user
+                )
+            except ValidationError as erreur:
+                form.add_error(None, erreur)
+            else:
+                pluriel = "s" if nombre > 1 else ""
+                messages.success(request, f"{nombre} envoi{pluriel} noté{pluriel}.")
+                return redirect(request.path)
+    elif request.method == "POST":
+        messages.error(request, obstacle)
+        return redirect(request.path)
+    for destinataire in destinataires:
+        preuve = destinataire.envoi and destinataire.envoi.preuve
+        destinataire.preuve_lisible = bool(
+            preuve and not preuve.retire_le and peut(request.user, LIRE, "documents", preuve)
+        )
+    pv = nature == Envoi.Nature.PROCES_VERBAL
+    limite = None
+    if assemblee.date:
+        limite = (regles_envois.limite_notification_pv if pv else regles_convocation.date_limite_envoi)(
+            assemblee.date
+        )
+    return render(
+        request,
+        "ag/envois.html",
+        {
+            "assemblee": assemblee,
+            "pv": pv,
+            "obstacle": obstacle,
+            "envoyes": [d for d in destinataires if d.envoi],
+            "a_envoyer": [d for d in destinataires if not d.envoi and d.requis],
+            "facultatifs": [d for d in destinataires if not d.envoi and not d.requis],
+            "sans_fiche": regles_envois.votants_sans_fiche(assemblee) if pv else [],
+            "limite": limite,
+            "form": form,
+            "peut_ecrire": peut_ecrire,
+        },
+        status=400 if form is not None and form.errors else 200,
+    )
+
+
+@exige(LIRE, "ag")
+def envois_convocation(request, pk):
+    return _envois(request, pk, Envoi.Nature.CONVOCATION)
+
+
+@exige(LIRE, "ag")
+def envois_proces_verbal(request, pk):
+    return _envois(request, pk, Envoi.Nature.PROCES_VERBAL)
+
+
+def _envoi(request, pk):
+    envoi = get_object_or_404(Envoi.objects.select_related("assemblee", "personne", "preuve"), pk=pk)
+    verifier(request.user, ECRIRE, "ag", envoi.assemblee)
+    verifier(request.user, LIRE, "personnes")
+    page = "envois_proces_verbal" if envoi.nature == Envoi.Nature.PROCES_VERBAL else "envois_convocation"
+    return envoi, redirect(f"ag:{page}", pk=envoi.assemblee_id)
+
+
+@exige(ECRIRE, "ag")
+def modifier_envoi(request, pk):
+    envoi, retour = _envoi(request, pk)
+    form = EnvoiForm(request.POST or None, instance=envoi, utilisateur=request.user, nature=envoi.nature)
+    if request.method == "POST" and form.is_valid():
+        try:
+            regles_envois.modifier(envoi, form.cleaned_data, request.user)
+        except ValidationError as erreur:
+            form.add_error(None, erreur)
+        else:
+            messages.success(request, "Envoi enregistré.")
+            return retour
+    return render(
+        request,
+        "ag/envoi.html",
+        {"form": form, "envoi": envoi, "retour": retour.url},
+        status=400 if form.errors else 200,
+    )
+
+
+@exige(ECRIRE, "ag")
+@require_POST
+def effacer_envoi(request, pk):
+    envoi, retour = _envoi(request, pk)
+    regles_envois.effacer(envoi, request.user)
+    messages.success(request, "Envoi effacé : il est de nouveau à faire.")
+    return retour
 
 
 # Séance
@@ -534,6 +661,7 @@ def proces_verbal(request, pk):
             "copropriete": Copropriete.courante(),
             "peut_ecrire": _peut_ecrire(request, assemblee),
             "peut_rouvrir": regles_pv.peut_rouvrir(assemblee) and peut(request.user, ECRIRE, "ag", assemblee),
+            "peut_voir_envois": peut(request.user, LIRE, "personnes"),
             "limite_correction": regles_pv.limite_correction(assemblee) if assemblee.date else None,
             "reouverture": ReouvertureForm(),
         },

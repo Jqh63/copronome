@@ -11,6 +11,8 @@
   <p class="explication">Envoi valable : lettre recommandée électronique, recommandé papier pour ceux qui l'ont demandé, ou remise en main propre contre signature (art. 64, 64-1 et 64-3). Un simple mail ne suffit pas.</p>
   <div class="actions">
     <a class="bouton" href="{% url 'ag:formulaire_vote' assemblee.pk %}">Formulaire de vote à joindre</a>
+    <a class="bouton second" href="{% url 'ag:pouvoir' assemblee.pk %}">Pouvoir vierge à joindre</a>
+    {% if peut_voir_envois %}<a class="bouton second" href="{% url 'ag:envois_convocation' assemblee.pk %}">Suivi des envois</a>{% endif %}
     {% if peut_ecrire %}<a class="bouton second" href="{% url 'ag:modifier_convocation' assemblee.pk %}">Compléter la convocation</a>{% endif %}
   </div>
 </div>

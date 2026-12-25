@@ -181,7 +181,9 @@ def test_assemblee_close_refuse_toute_ecriture(tenue, cle, president):
     # Toutes les routes d'écriture de l'app, sauf la création et la réouverture.
     from ag.urls import urlpatterns
 
-    lecture = {"liste", "detail", "demande", "convocation", "formulaire_vote", "proces_verbal"}
+    lecture = {"liste", "detail", "demande", "convocation", "formulaire_vote", "proces_verbal", "pouvoir"}
+    # Les envois se notent après la clôture (tests/test_ag_envois.py).
+    envois = {"envois_convocation", "envois_proces_verbal", "modifier_envoi", "effacer_envoi"}
     donnees = {
         "titre": "X", "texte": "X", "majorite": "24", "sens": "monter", "cle": cle.pk, "mode": "present",
         "reserves": "X", "retrait_motif": "X", "secretaire": "X", "organisateur": "X", "tour": "1",
@@ -189,7 +191,7 @@ def test_assemblee_close_refuse_toute_ecriture(tenue, cle, president):
     }  # fmt: skip
     essayees = 0
     for route in urlpatterns:
-        if route.name in lecture | {"creer", "rouvrir"}:
+        if route.name in lecture | envois | {"creer", "rouvrir"}:
             continue
         chemin = str(route.pattern)
         pk = budget.pk if chemin.startswith("resolution/") else tenue.pk
