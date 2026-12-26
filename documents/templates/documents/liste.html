@@ -2,33 +2,37 @@
 {% block titre %}Documents — {{ nom_instance }}{% endblock %}
 {% block contenu %}
 <div class="titre-ligne"><h1>Documents</h1>{% if peut_deposer %}<a class="bouton" href="{% url 'documents:deposer' %}">+ Déposer un document</a>{% endif %}</div>
-<p class="explication">Contrats, procès-verbaux, convocations, devis… Touchez un titre pour télécharger le document. Chacun ne voit que les documents qui lui sont destinés.</p>
-<form method="get">
+<p class="explication">Touchez un titre pour télécharger le document. Vous ne voyez que ceux qui vous sont destinés.</p>
+<form method="get" class="filtre">
   <label for="categorie">Catégorie</label>
   <select name="categorie" id="categorie">
     <option value="">Toutes</option>
     {% for valeur, libelle in categories %}<option value="{{ valeur }}"{% if valeur == categorie %} selected{% endif %}>{{ libelle }}</option>{% endfor %}
   </select>
-  <button type="submit">Filtrer</button>
+  <button type="submit" class="second">Filtrer</button>
 </form>
-<table>
-  <thead><tr><th>Document</th><th>Catégorie</th><th>Lieu</th><th>Visible par</th><th>Taille</th><th>Déposé le</th><th>Conservation</th><th></th></tr></thead>
-  <tbody>
+{% if documents %}
+<p class="meta">{{ documents|length }} document{{ documents|length|pluralize }}, du dernier déposé au plus ancien</p>
+<ul class="fiches">
   {% for document in documents %}
-    <tr>
-      <td><a href="{% url 'documents:telecharger' document.pk %}">{{ document.titre }}</a>{% if document.date_document %} ({{ document.date_document|date:"d/m/Y" }}){% endif %}
-        {% if document.remplace %}<br><small>Remplace <a href="{% url 'documents:telecharger' document.remplace.pk %}">la version du {{ document.remplace.depose_le|date:"d/m/Y" }}</a></small>{% endif %}</td>
-      <td>{{ document.get_categorie_display }}</td>
-      <td>{{ document.batiment|default:"Toute la copropriété" }}</td>
-      <td>{{ document.get_visibilite_display }}</td>
-      <td>{{ document.taille|filesizeformat }}</td>
-      <td>{{ document.depose_le|date:"d/m/Y" }}</td>
-      <td title="{{ document.conservation.regle.justification }}">{{ document.conservation.libelle }}</td>
-      <td>{% if document.modifiable %}<a class="bouton second" href="{% url 'documents:remplacer' document.pk %}">Remplacer</a> <a class="bouton second" href="{% url 'documents:visibilite' document.pk %}">Changer qui le voit</a> <a class="bouton second" href="{% url 'documents:retirer' document.pk %}">Retirer</a>{% endif %}</td>
-    </tr>
-  {% empty %}
-    <tr><td colspan="8">Aucun document.</td></tr>
+  <li class="fiche">
+    <a class="fiche-titre" href="{% url 'documents:telecharger' document.pk %}">{{ document.titre }}</a>
+    <span class="meta">{% if document.date_document %}{{ document.date_document|date:"d/m/Y" }} · {% endif %}{{ document.get_categorie_display }}{% if document.batiment %} · {{ document.batiment }}{% endif %}</span>
+    {% if document.modifiable %}<span class="meta">Visible par : {{ document.get_visibilite_display }}</span>{% endif %}
+    <details class="plus">
+      <summary>{% if document.modifiable %}Détails et modifications{% else %}Détails{% endif %}<span class="lecteur-ecran"> de « {{ document.titre }} »</span></summary>
+      <ul class="liste-courte">
+        <li>Déposé le {{ document.depose_le|date:"d/m/Y" }}, {{ document.taille|filesizeformat }}</li>
+        <li>Concerne : {{ document.batiment|default:"toute la copropriété" }}</li>
+        <li>Conservation : {{ document.conservation.libelle }}<span class="meta">{{ document.conservation.regle.justification }}</span></li>
+        {% if document.remplace %}<li>Remplace <a href="{% url 'documents:telecharger' document.remplace.pk %}">la version du {{ document.remplace.depose_le|date:"d/m/Y" }}</a></li>{% endif %}
+      </ul>
+      {% if document.modifiable %}<div class="actions"><a class="bouton second" href="{% url 'documents:remplacer' document.pk %}">Remplacer</a><a class="bouton second" href="{% url 'documents:visibilite' document.pk %}">Changer qui le voit</a><a class="bouton second" href="{% url 'documents:retirer' document.pk %}">Retirer</a></div>{% endif %}
+    </details>
+  </li>
   {% endfor %}
-  </tbody>
-</table>
+</ul>
+{% else %}
+<p class="vide">{% if categorie %}Aucun document dans cette catégorie.{% else %}Aucun document pour l'instant.{% endif %}</p>
+{% endif %}
 {% endblock %}

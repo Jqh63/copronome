@@ -37,6 +37,8 @@ def liste(request):
         .filter(retire_le__isnull=True, remplace_par__isnull=True)
         .select_related("batiment", "remplace")
     )
+    # Filtre : seulement les catégories qui ont un document lisible (et celle choisie).
+    presentes = {*documents.values_list("categorie", flat=True)}
     categorie = request.GET.get("categorie")
     if categorie:
         documents = documents.filter(categorie=categorie)
@@ -50,7 +52,7 @@ def liste(request):
         {
             "documents": documents,
             "categorie": categorie,
-            "categories": Categorie.choices,
+            "categories": [c for c in Categorie.choices if c[0] in presentes or c[0] == categorie],
             "peut_deposer": peut(request.user, ECRIRE, "documents"),
         },
     )
