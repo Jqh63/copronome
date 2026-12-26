@@ -49,6 +49,10 @@ class Echeance(models.Model):
     # une assemblée n'y ont pas leur place.
     TYPES_CARNET = (Type.ASSURANCE, Type.CONTRAT, Type.CONTROLE, Type.TRAVAUX)
 
+    # Ceux que le décret attend au carnet : case cochée d'avance à la création
+    # (panel du 2026-12-25). Un contrôle s'y inscrit sur un geste.
+    TYPES_PRECOCHES = (Type.ASSURANCE, Type.CONTRAT, Type.TRAVAUX)
+
     titre = models.CharField(max_length=200)
     type = models.CharField(max_length=20, choices=Type.choices)
     prochaine_le = models.DateField("prochaine échéance", validators=BORNES_DATE)
