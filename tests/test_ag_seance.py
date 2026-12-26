@@ -320,6 +320,36 @@ def test_repli_sans_objet_si_la_resolution_visee_est_adoptee(ag, cle):
         _voter(ag, repli, P01=Sens.POUR, P02=Sens.POUR)
 
 
+def test_suite_votable_seulement_apres_l_adoption(ag, cle):
+    _feuille(ag, cle, 400, 200, 400)
+    syndic = _resolution(ag, "Syndic")
+    suite = _resolution(ag, "Suite", majorite=M.ARTICLE_24, si_adoption_de=syndic)
+    assert seance.issue(suite) == Issue.EN_ATTENTE
+    _voter(ag, syndic, P01=Sens.POUR, P02=Sens.CONTRE)
+    assert seance.issue(suite) == Issue.EN_ATTENTE  # second vote pas encore fait
+    with pytest.raises(ValidationError):
+        _voter(ag, suite, P01=Sens.POUR, P02=Sens.POUR)
+    _voter(ag, syndic, P01=Sens.POUR, P02=Sens.CONTRE)
+    assert seance.issue(suite) == Issue.A_VOTER
+    _voter(ag, suite, P01=Sens.POUR, P02=Sens.POUR)
+    with pytest.raises(ValidationError, match="dépend"):
+        seance.effacer_vote(syndic, None)
+
+
+@pytest.mark.parametrize("retiree", [False, True])
+def test_suite_sans_objet_si_la_resolution_visee_n_est_pas_adoptee(ag, cle, retiree):
+    _feuille(ag, cle, 400, 200, 400)
+    syndic = _resolution(ag, "Syndic")
+    suite = _resolution(ag, "Suite", si_adoption_de=syndic)
+    en_cascade = _resolution(ag, "Suite de la suite", si_adoption_de=suite)
+    if retiree:
+        seance.noter_retrait(syndic, "Le candidat s'est retiré", None)
+        suite, en_cascade = (Resolution.objects.get(pk=r.pk) for r in (suite, en_cascade))
+    else:
+        _voter(ag, syndic, P01=Sens.CONTRE, P02=Sens.CONTRE)
+    assert seance.issue(suite) == seance.issue(en_cascade) == Issue.SANS_OBJET
+
+
 def test_pour_par_correspondance_non_compte_sur_un_texte_amende(ag, cle):
     v = _feuille(ag, cle, 400, 300, 300)
     _noter(v["P01"], Mode.CORRESPONDANCE, formulaire_recu_le=datetime.date(2027, 5, 1))

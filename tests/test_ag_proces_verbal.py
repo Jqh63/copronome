@@ -124,6 +124,14 @@ def test_retirer_une_resolution_ouvre_son_repli(tenue, president):
     assert syndic.retrait_motif
 
 
+def test_pv_dit_pourquoi_une_suite_n_est_pas_votee(tenue, president):
+    syndic = _resolution(tenue, "Syndic")
+    _resolution(tenue, "Suite", si_adoption_de=syndic)
+    _voter(tenue, syndic, P01=Sens.CONTRE, P02=Sens.CONTRE, P03=Sens.CONTRE)
+    page = _pv(president, tenue)
+    assert "n'a pas été adoptée, celle-ci n'a pas été mise au vote" in page
+
+
 def test_une_resolution_votee_ne_se_retire_pas(tenue):
     with pytest.raises(ValidationError, match="votée"):
         seance.noter_retrait(tenue.resolutions.get(), "motif", None)

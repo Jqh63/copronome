@@ -12,7 +12,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from ag.majorites import Decompte, adoptee, majorite_du_second_vote
-from ag.models import Majorite, Resolution, Votant, Vote, verrouiller
+from ag.models import Majorite, Resolution, Votant, Vote, dependantes, verrouiller
 from audit.models import Action, journaliser
 
 POUVOIRS_MAX = 3  # loi, art. 22 I, al. 3
@@ -244,6 +244,12 @@ def issue(resolution):
         # Retirée (candidat qui renonce…) : pas adoptée, donc le repli se vote.
         if visee not in (Issue.REJETEE, Issue.RETIREE):
             return Issue.EN_ATTENTE
+    if resolution.si_adoption_de_id:
+        visee = issue(resolution.si_adoption_de)
+        if visee in (Issue.REJETEE, Issue.RETIREE, Issue.SANS_OBJET):
+            return Issue.SANS_OBJET
+        if visee != Issue.ADOPTEE:
+            return Issue.EN_ATTENTE
     return Issue.A_VOTER
 
 
@@ -252,16 +258,21 @@ def tour_a_voter(resolution):
     return {Issue.A_VOTER: 1, Issue.SECOND_VOTE: 2}.get(issue(resolution))
 
 
-def _refuser_si_repli_vote(resolution):
-    if Vote.objects.filter(resolution__si_rejet_de=resolution).exists():
-        raise ValidationError("Le repli de cette résolution est déjà voté : effacez d'abord son vote.")
+def _refuser_si_dependante_votee(resolution):
+    if Vote.objects.filter(resolution__in=dependantes(resolution)).exists():
+        raise ValidationError(
+            "Une résolution qui dépend de celle-ci (repli ou suite) est déjà votée : "
+            "effacez d'abord son vote."
+        )
 
 
 @transaction.atomic
 def enregistrer_vote(resolution, sens_par_votant, acteur, amendee=False, texte_vote=""):
     """Enregistre un tour : un sens pour chaque participant, ni plus ni moins."""
     verrouiller(resolution.assemblee)
-    resolution = Resolution.objects.select_related("assemblee", "si_rejet_de").get(pk=resolution.pk)
+    resolution = Resolution.objects.select_related("assemblee", "si_rejet_de", "si_adoption_de").get(
+        pk=resolution.pk
+    )
     tour = tour_a_voter(resolution)
     if tour is None:
         raise ValidationError("Cette résolution n'est pas à voter maintenant.")
@@ -313,7 +324,7 @@ def noter_retrait(resolution, motif, acteur):
     verrouiller(resolution.assemblee)
     if resolution.votes.exists():
         raise ValidationError("Cette résolution est votée.")
-    _refuser_si_repli_vote(resolution)
+    _refuser_si_dependante_votee(resolution)
     resolution.retrait_motif = motif
     resolution.save(update_fields=["retrait_motif"])
     journaliser(Action.AG_RETRAIT, acteur, resolution, retiree=bool(motif))
@@ -323,7 +334,7 @@ def noter_retrait(resolution, motif, acteur):
 def effacer_vote(resolution, acteur):
     """Efface le dernier tour saisi, pour corriger une erreur ; tracé au journal."""
     verrouiller(resolution.assemblee)
-    _refuser_si_repli_vote(resolution)
+    _refuser_si_dependante_votee(resolution)
     tour = resolution.votes.order_by("-tour").values_list("tour", flat=True).first()
     if tour is None:
         raise ValidationError("Aucun vote à effacer.")

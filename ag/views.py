@@ -228,7 +228,8 @@ def supprimer_resolution(request, pk):
             request,
             "Cette résolution est votée."
             if resolution.votes.exists()
-            else "Une autre résolution sert de repli à celle-ci : modifiez ou supprimez d'abord le repli.",
+            else "Une autre résolution dépend de celle-ci (repli ou suite) : "
+            "modifiez ou supprimez-la d'abord.",
         )
     else:
         messages.success(request, f"Résolution « {resolution.titre} » supprimée.")
@@ -628,7 +629,8 @@ def noter_retrait(request, pk):
         form,
         "Ne pas mettre au vote",
         "La résolution reste au procès-verbal, avec la raison. Si une autre lui sert de repli, "
-        "le repli est alors mis au vote. Pour la remettre au vote, videz ce champ.",
+        "le repli est alors mis au vote ; une suite devient sans objet. "
+        "Pour la remettre au vote, videz ce champ.",
         lambda: seance.noter_retrait(
             Resolution.objects.get(pk=resolution.pk), form.cleaned_data["retrait_motif"], request.user
         ),

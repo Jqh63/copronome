@@ -56,7 +56,16 @@ class ReouvertureForm(forms.Form):
 class ResolutionForm(forms.ModelForm):
     class Meta:
         model = Resolution
-        fields = ["titre", "texte", "majorite", "fondement", "expose", "pieces", "si_rejet_de"]
+        fields = [
+            "titre",
+            "texte",
+            "majorite",
+            "fondement",
+            "expose",
+            "pieces",
+            "si_rejet_de",
+            "si_adoption_de",
+        ]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -64,8 +73,9 @@ class ResolutionForm(forms.ModelForm):
         candidates = self.instance.assemblee.resolutions.exclude(majorite=Majorite.SANS_VOTE)
         if self.instance.pk:
             candidates = candidates.filter(rang__lt=self.instance.rang)
-        self.fields["si_rejet_de"].queryset = candidates
-        self.fields["si_rejet_de"].empty_label = "Toujours soumise au vote"
+        for champ in ("si_rejet_de", "si_adoption_de"):
+            self.fields[champ].queryset = candidates
+            self.fields[champ].empty_label = "Toujours soumise au vote"
 
 
 class FeuilleForm(forms.Form):

@@ -35,7 +35,7 @@
     {% for resolution in lignes %}
       <tr>
         <td{% if resolution.second_vote_possible %} rowspan="2"{% endif %}>{{ resolution.titre }}</td>
-        <td>Question n° {{ resolution.numero }}{% if resolution.condition %}, mise au vote seulement si la question n° {{ resolution.condition.numero }} n'est pas adoptée{% endif %}</td>
+        <td>Question n° {{ resolution.numero }}{% if resolution.condition %}, mise au vote seulement si la question n° {{ resolution.condition.numero }} {% if resolution.si_adoption_de_id %}est adoptée{% else %}n'est pas adoptée{% endif %}{% endif %}</td>
         <td></td><td></td><td></td>
       </tr>
       {% if resolution.second_vote_possible %}
