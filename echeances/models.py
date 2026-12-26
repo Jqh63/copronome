@@ -17,6 +17,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 
+from audit.models import SansAnnulees
 from copro.models import Batiment, PartieCommune
 
 # Bornes de toute date saisie (échéance, réalisation) : larges pour l'usage,
@@ -81,6 +82,8 @@ class Echeance(models.Model):
     rappel_envoye_pour = models.DateField(null=True, blank=True, editable=False)
     cree_le = models.DateTimeField(auto_now_add=True)
 
+    objects = SansAnnulees()
+
     class Meta:
         ordering = ["prochaine_le", "titre"]
         verbose_name = "échéance"
@@ -135,7 +138,7 @@ class Realisation(models.Model):
     )
     cree_le = models.DateTimeField(auto_now_add=True)
 
-    objects = RealisationQuerySet.as_manager()
+    objects = SansAnnulees.from_queryset(RealisationQuerySet)()
 
     class Meta:
         ordering = ["-realisee_le", "-pk"]

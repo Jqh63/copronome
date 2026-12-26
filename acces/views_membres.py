@@ -47,6 +47,7 @@ def liste(request):
             "affectations": affectations,
             "invitations": membres.en_attente().select_related("batiment", "personne"),
             "roles_geres": membres.roles_geres(request.user),
+            "roles_retirables": membres.roles_retirables(request.user),
         },
     )
 
@@ -114,7 +115,7 @@ def retirer(request, pk):
     affectation = get_object_or_404(
         Affectation.objects.select_related("utilisateur", "batiment"),
         pk=pk,
-        role__in=_roles_ou_refus(request),
+        role__in=(*_roles_ou_refus(request), Role.AGENT),
         utilisateur__is_active=True,
     )
     if request.method == "POST":
@@ -123,7 +124,9 @@ def retirer(request, pk):
         except ValidationError as erreur:
             messages.error(request, " ".join(erreur.messages))
         else:
-            messages.success(request, f"Accès retiré à {affectation.utilisateur.email}.")
+            messages.success(
+                request, f"Accès retiré à {affectation.utilisateur.email or affectation.utilisateur}."
+            )
         # Se retirer soi-même ferme aussi cet écran.
         return redirect("accueil" if affectation.utilisateur == request.user else "membres:liste")
     return render(request, "acces/retirer.html", {"affectation": affectation})

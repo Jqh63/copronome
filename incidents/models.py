@@ -11,6 +11,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
+from audit.models import SansAnnulees
 from copro.models import UNE_LIGNE, Batiment, Lot, PartieCommune
 
 # Photo jointe au signalement (panel du 2026-12-19) : JPEG ou PNG seulement,
@@ -66,6 +67,8 @@ class Incident(models.Model):
     cree_le = models.DateTimeField(auto_now_add=True)
     maj_le = models.DateTimeField(auto_now=True)
 
+    objects = SansAnnulees()
+
     class Meta:
         ordering = ["-cree_le"]
         verbose_name = "incident"
@@ -116,7 +119,7 @@ class Evenement(models.Model):
     )
     cree_le = models.DateTimeField(auto_now_add=True)
 
-    objects = EvenementQuerySet.as_manager()
+    objects = SansAnnulees.from_queryset(EvenementQuerySet)()
 
     class Meta:
         ordering = ["cree_le", "pk"]

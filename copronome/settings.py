@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     "eau",
     "ag",
     "audit",
+    "agent",
 ]
 
 MIDDLEWARE = [

@@ -236,7 +236,11 @@ def retirer(request, pk):
                     raison=raison,
                 )
                 # Effacement après validation : un retrait annulé garde son fichier.
-                transaction.on_commit(lambda nom=fichier: stockage.delete(nom))
+                # L'agent garde le fichier 30 jours, le temps que son geste s'annule (agent.annulation).
+                if hasattr(request, "fichiers_a_garder"):
+                    request.fichiers_a_garder.append(fichier)
+                else:
+                    transaction.on_commit(lambda nom=fichier: stockage.delete(nom))
         messages.success(request, f"Document « {document.titre} » retiré.")
         return redirect("documents:liste")
     return _page_retrait(request, form, document, status=400 if form.errors else 200)

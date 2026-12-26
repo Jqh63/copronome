@@ -76,6 +76,10 @@ DROITS = {
     # Contrôleur des comptes : lit les relevés qui fondent la clé eau.
     Role.CONTROLEUR: {"documents": {LIRE}, "ag": {LIRE}, "eau": {LIRE}, "carnet": {LIRE}},
     Role.SYNDIC: {},
+    # Agent (intelligence artificielle) : droits du président, choix du propriétaire
+    # de l'instance (2026-12-26). Il ne se connecte pas : il passe par la commande
+    # `agent`, qui garde l'état d'avant de chaque geste.
+    Role.AGENT: {d: {LIRE, ECRIRE} for d in DOMAINES_GESTION - {"audit"}} | {"audit": {LIRE}},
     # Copropriétaire : ce que la loi met à la disposition de tous (documents de
     # l'immeuble et carnet d'entretien, loi n° 65-557, art. 18 I), plus ses
     # propres signalements. Des problèmes des autres (ils nomment des voisins), il
@@ -90,8 +94,15 @@ DROITS = {
 # `Document.visibilite`). Le droit de domaine reste exigé en plus : un rôle
 # sans « lire documents » ne lit rien, même un document « tous ».
 VISIBILITE_DOCUMENTS = {
-    "cs": {Role.ADMIN, Role.PRESIDENT, Role.MEMBRE_CS},
-    "comptes": {Role.ADMIN, Role.PRESIDENT, Role.MEMBRE_CS, Role.CONTROLEUR, Role.SYNDIC_NON_PRO},
+    "cs": {Role.ADMIN, Role.PRESIDENT, Role.MEMBRE_CS, Role.AGENT},
+    "comptes": {
+        Role.ADMIN,
+        Role.PRESIDENT,
+        Role.MEMBRE_CS,
+        Role.CONTROLEUR,
+        Role.SYNDIC_NON_PRO,
+        Role.AGENT,
+    },
     "tous": set(Role),
 }
 
