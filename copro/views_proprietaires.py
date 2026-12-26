@@ -21,6 +21,7 @@ from copro.forms_proprietaires import (
     PersonneForm,
     TitulaireFormSet,
 )
+from copro.listes import par_batiment
 from copro.models import Detention, Lot, Personne
 
 
@@ -44,7 +45,7 @@ def liste(request):
         request,
         "copro/proprietaires.html",
         {
-            "lots": lots,
+            "batiments": par_batiment(lots),
             "sans_proprietaire": sum(not lot.en_cours for lot in lots),
             "autres": _connues().exclude(pk__in=proprietaires_actuels),
             "modifiable": peut(request.user, ECRIRE, "personnes"),

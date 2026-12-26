@@ -1,0 +1,8 @@
+<form method="get" class="filtre">
+  <label for="categorie">Catégorie</label>
+  <select name="categorie" id="categorie">
+    <option value="">Toutes</option>
+    {% for famille, choix in familles %}<optgroup label="{{ famille }}">{% for valeur, libelle in choix %}<option value="{{ valeur }}"{% if valeur == categorie %} selected{% endif %}>{{ libelle }}</option>{% endfor %}</optgroup>{% endfor %}
+  </select>
+  <button type="submit" class="second">Filtrer</button>
+</form>
