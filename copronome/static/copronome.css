@@ -7,20 +7,19 @@
    sélecteurs d'éléments ; les classes ne servent qu'à la structure (en-tête, menu, pied). */
 
 :root {
-  --fond: #f5f7f8;      /* gris très clair, moins éblouissant que le blanc */
+  --fond: #faf7f2;      /* crème chaud, moins éblouissant que le blanc */
   --carte: #ffffff;
-  --texte: #1f2937;     /* 13,6:1 sur le fond */
-  --doux: #4b5563;      /* 7:1 sur le fond */
+  --texte: #1f2937;     /* 13,7:1 sur le fond */
+  --doux: #4b5563;      /* 7,1:1 sur le fond */
   --bord: #8a8f98;      /* 3:1, seuil des composants (champs, cadres) */
-  --trait: #dde3e7;     /* séparateurs et contours décoratifs */
-  --ombre: 0 1px 2px rgb(15 40 50 / 8%), 0 4px 14px rgb(15 40 50 / 6%);
-  --prim: #0f5c5c;      /* sarcelle, 7,2:1 sur le fond ; blanc dessus 7,8:1 */
+  --trait: #e5e0d8;     /* séparateurs décoratifs */
+  --prim: #0f5c5c;      /* sarcelle, 7,3:1 sur le fond ; blanc dessus 7,8:1 */
   --prim-fonce: #0b4747;
   --prim-clair: #e0efee;
   --succes-fond: #dcfce7; --succes: #14532d; --succes-bord: #15803d;
   --erreur-fond: #fee2e2; --erreur: #7f1d1d; --erreur-bord: #b91c1c;
   --info-fond: #dbeafe; --info: #1e3a8a; --info-bord: #1d4ed8;
-  --rayon: 16px;
+  --rayon: 12px;
 }
 
 * { box-sizing: border-box; }
@@ -41,7 +40,7 @@ a:hover { color: var(--prim-fonce); text-decoration-thickness: 2px; }
 .evitement:focus { left: 1rem; top: 1rem; z-index: 10; padding: 0.75rem 1rem; background: var(--carte); }
 
 /* En-tête */
-.entete { position: relative; background: var(--carte); box-shadow: var(--ombre); }
+.entete { position: relative; background: var(--carte); border-bottom: 1px solid var(--bord); }
 .entete .dedans {
   max-width: 64rem; margin: 0 auto; padding: 0.75rem 1rem;
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem;
@@ -53,13 +52,14 @@ a:hover { color: var(--prim-fonce); text-decoration-thickness: 2px; }
 
 /* Menu : barre sur grand écran */
 .nav { border-top: 1px solid var(--trait); }
-.nav ul { max-width: 64rem; margin: 0 auto; padding: 0.5rem 1rem; display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; }
+.nav ul { max-width: 64rem; margin: 0 auto; padding: 0 1rem; display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; }
 .nav a {
   display: flex; align-items: center; min-height: 48px; padding: 0 0.9rem;
-  color: var(--texte); text-decoration: none; font-weight: 500; border-radius: 999px;
+  color: var(--texte); text-decoration: none; font-weight: 500;
+  border-bottom: 4px solid transparent;
 }
-.nav a:hover { background: var(--fond); }
-.nav a[aria-current="page"] { background: var(--prim-clair); color: var(--prim-fonce); font-weight: 700; text-decoration: underline; }
+.nav a:hover { border-bottom-color: var(--bord); }
+.nav a[aria-current="page"] { border-bottom-color: var(--prim); color: var(--prim); font-weight: 700; }
 
 /* Menu repliable sur téléphone (<details> natif : aucun script) */
 .menu-mobile { display: none; }
@@ -84,7 +84,7 @@ h3 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
 p, ul, ol, dl { margin: 0 0 1rem; }
 img { max-width: 100%; height: auto; }
 
-dl { background: var(--carte); border: 1px solid var(--trait); box-shadow: var(--ombre); border-radius: var(--rayon); padding: 0.5rem 1.25rem; }
+dl { background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 0.5rem 1.25rem; }
 dt { font-weight: 700; margin-top: 0.75rem; }
 dd { margin: 0 0 0.75rem; }
 
@@ -121,13 +121,13 @@ table {
   position: relative; /* garde les textes .lecteur-ecran dans le défilement */
   display: block; max-width: 100%; overflow-x: auto;
   border-collapse: collapse; margin: 0 0 1.5rem;
-  background: var(--carte); border: 1px solid var(--trait); box-shadow: var(--ombre); border-radius: var(--rayon);
+  background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon);
 }
 th, td { padding: 0.75rem 1rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--trait); }
 thead th { background: var(--prim-clair); color: var(--texte); font-weight: 700; white-space: nowrap; }
 tbody tr:last-child td { border-bottom: 0; }
 td:first-child { min-width: 11rem; }
-tbody tr:hover { background: var(--fond); }
+tbody tr:hover { background: #f6f3ee; }
 
 /* Messages de confirmation ou d'erreur (django.contrib.messages) : symbole + texte, pas seulement la couleur */
 .messages { margin: 0 0 1.25rem; }
@@ -158,7 +158,7 @@ td .bouton { margin: 0 0.5rem 0.5rem 0; }
 .cartes { display: grid; gap: 0.75rem; padding: 0; list-style: none; }
 .carte {
   position: relative; display: block; padding: 1rem 2.5rem 1rem 1.25rem;
-  background: var(--carte); border: 1px solid var(--trait); border-left: 6px solid var(--bord); box-shadow: var(--ombre); border-radius: var(--rayon);
+  background: var(--carte); border: 1px solid var(--bord); border-left: 6px solid var(--bord); border-radius: var(--rayon);
   color: var(--texte); text-decoration: none;
 }
 .carte:hover { border-color: var(--prim); color: var(--texte); }
@@ -178,7 +178,7 @@ td .bouton { margin: 0 0.5rem 0.5rem 0; }
 
 /* Listes en fiches (documents) : le titre télécharge, le reste se déplie */
 .fiches { display: grid; gap: 0.75rem; padding: 0; list-style: none; }
-.fiche { padding: 0.5rem 1.25rem 0; background: var(--carte); border: 1px solid var(--trait); box-shadow: var(--ombre); border-radius: var(--rayon); overflow-wrap: anywhere; }
+.fiche { padding: 0.5rem 1.25rem 0; background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); overflow-wrap: anywhere; }
 .fiche-titre { display: flex; align-items: center; min-height: 44px; font-size: 1.1rem; font-weight: 700; }
 .fiche .meta { display: block; }
 .fiche details.plus { margin: 0; }
@@ -189,13 +189,6 @@ input[type="file"]::file-selector-button { margin-right: 0.75rem; padding: 0.35r
 .filtre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 1.25rem; }
 .filtre label { width: 100%; margin: 0; }
 .filtre select { flex: 1 1 12rem; }
-
-/* Tableaux de liste : pleine largeur sur grand écran, en fiches au téléphone (plus bas) */
-@media screen and (min-width: 52rem) {
-  .fiches-mobile { display: table; width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; }
-  .fiches-mobile td { overflow-wrap: anywhere; }
-}
-form + p { margin-top: 1.25rem; }
 
 /* Pages de compte d'allauth (connexion, second facteur) : habillage de base.html,
    colonne plus étroite, titre remonté au-dessus de l'explication. */
@@ -217,7 +210,7 @@ h2[id], dt[id] { scroll-margin-top: 1rem; }
 .tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 0.75rem; padding: 0; margin: 0 0 1.5rem; list-style: none; }
 .tuile {
   display: flex; align-items: center; gap: 1rem; min-height: 4.5rem; padding: 1rem 1.25rem; height: 100%; box-sizing: border-box;
-  background: var(--carte); border: 2px solid var(--trait); box-shadow: var(--ombre); border-radius: var(--rayon); color: var(--texte); text-decoration: none;
+  background: var(--carte); border: 2px solid var(--bord); border-radius: var(--rayon); color: var(--texte); text-decoration: none;
 }
 .tuile:hover { border-color: var(--prim); color: var(--texte); background: var(--prim-clair); }
 .tuile b { display: block; font-size: 1.1rem; color: var(--prim); }
@@ -231,7 +224,7 @@ h2[id], dt[id] { scroll-margin-top: 1rem; }
 .tuile.principale .symbole { background: #fff; color: var(--prim); }
 .tuile.principale:hover { background: var(--prim-fonce); border-color: var(--prim-fonce); }
 .a-suivre { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
-.bloc { padding: 0.5rem 1.25rem 1rem; background: var(--carte); border: 1px solid var(--trait); box-shadow: var(--ombre); border-radius: var(--rayon); }
+.bloc { padding: 0.5rem 1.25rem 1rem; background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); }
 .bloc h2 { margin: 0.75rem 0 0.25rem; }
 .bloc + form { margin-top: 1.25rem; }
 .problemes-accueil { margin-bottom: 1.5rem; }
@@ -259,7 +252,7 @@ form + form { margin-top: 0.75rem; }
   .compte a:not(.bouton) { overflow-wrap: anywhere; }
   .nav { display: none; }
   .menu-mobile { display: block; grid-column: 2; grid-row: 1; padding: 0.6rem 1rem; }
-  .menu-mobile nav { position: absolute; z-index: 5; top: 100%; left: 0; right: 0; padding: 0.5rem 1rem 1rem; background: var(--carte); border-top: 1px solid var(--trait); box-shadow: 0 12px 24px rgb(15 40 50 / 18%); }
+  .menu-mobile nav { position: absolute; z-index: 5; top: 100%; left: 0; right: 0; padding: 0.5rem 1rem 1rem; background: var(--carte); border-block: 1px solid var(--bord); }
   .menu-mobile summary {
     display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 48px; padding: 0 0.9rem;
     border: 2px solid var(--prim); border-radius: 10px; color: var(--prim); font-weight: 600; cursor: pointer; list-style: none;
@@ -267,18 +260,13 @@ form + form { margin-top: 0.75rem; }
   .menu-mobile summary::-webkit-details-marker { display: none; }
   .menu-mobile summary::before { content: "☰"; }
   .menu-mobile[open] summary::before { content: "✕"; }
-  .menu-mobile ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
+  .menu-mobile ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.25rem; }
   .menu-mobile a { display: flex; align-items: center; min-height: 48px; padding: 0 1rem; border-radius: 8px; background: var(--fond); color: var(--texte); text-decoration: none; }
   .menu-mobile a[aria-current="page"] { background: var(--prim-clair); color: var(--prim); font-weight: 700; }
   main button, main input[type="submit"], .titre-ligne .bouton { width: 100%; }
-  .tuiles { grid-template-columns: 1fr 1fr; }
-  .tuiles li:has(.principale) { grid-column: 1 / -1; }
-  .tuile { flex-direction: column; justify-content: center; gap: 0.4rem; padding: 0.75rem 0.4rem; text-align: center; }
-  .tuile b { font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
-  .tuile:not(.principale) .meta { display: none; }
+  .tuiles { grid-template-columns: 1fr; }
   /* Au doigt, sur 320 px : boîtes et boutons empilés pas collés (Yann, 2026-12-20). */
-  .tuiles { gap: 0.9rem; }
-  .cartes, .actions { gap: 1.25rem; }
+  .tuiles, .cartes, .actions { gap: 1.25rem; }
   .compte { row-gap: 1rem; }
 }
 
@@ -318,9 +306,9 @@ form + form { margin-top: 0.75rem; }
   .empilable tr { padding: 0.5rem 0; border-bottom: 1px solid var(--bord); }
   .empilable tr:last-child { border-bottom: 0; }
   .empilable td { padding: 0.15rem 1rem; border: 0; overflow-wrap: anywhere; }
-  .fiches-mobile { background: none; border: 0; box-shadow: none; overflow: visible; }
-  .fiches-mobile tr { margin-bottom: 0.9rem; padding: 0.75rem 0; background: var(--carte); border: 1px solid var(--trait); border-radius: var(--rayon); box-shadow: var(--ombre); }
-  .fiches-mobile tr:last-child { border-bottom: 1px solid var(--trait); }
+  .fiches-mobile { background: none; border: 0; overflow: visible; }
+  .fiches-mobile tr { margin-bottom: 0.9rem; padding: 0.75rem 0; background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); }
+  .fiches-mobile tr:last-child { border-bottom: 1px solid var(--bord); }
   .fiches-mobile td:first-child { font-weight: 700; }
   .fiches-mobile td:empty { display: none; }
   .empilable td[data-titre]::before { content: attr(data-titre) " : "; font-weight: 600; }
