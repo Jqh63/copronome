@@ -132,6 +132,8 @@ def empreinte_sha256(fichier):
 
 def volume_occupe():
     """Place prise par les documents et les photos des problèmes (même quota)."""
+    from historique.annulation import volume_sans_fiche  # l'historique importe les modèles
+
     documents = Document.objects.filter(retire_le__isnull=True).aggregate(total=models.Sum("taille"))["total"]
     # Retiré, il occupe sa place tant que son fichier attend d'être effacé.
     retires = Document.objects.filter(retire_le__isnull=False)
@@ -139,4 +141,4 @@ def volume_occupe():
     photos = apps.get_model("incidents", "Incident").objects.aggregate(total=models.Sum("photo_taille"))[
         "total"
     ]
-    return (documents or 0) + retires + (photos or 0)
+    return (documents or 0) + retires + (photos or 0) + volume_sans_fiche()

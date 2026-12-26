@@ -86,6 +86,20 @@ def fichiers(etats, table):
     return {etat[c] for etat in etats if etat for c in champs_fichier().get(table, ()) if etat.get(c)}
 
 
+def volume_sans_fiche():
+    """Place des fichiers dont la fiche n'existe plus (dépôt annulé) et que la
+    purge n'a pas encore effacés : sans elle, déposer puis annuler contourne le quota."""
+    total = 0
+    for table, colonnes in champs_fichier().items():
+        cites = set()
+        for etats in Ligne.objects.filter(table_nom=table).values_list("avant", "apres"):
+            cites |= fichiers(etats, table)
+        modele = next(m for m in apps.get_models() if m._meta.db_table == table)
+        cites -= {nom for ligne in modele._base_manager.values_list(*colonnes) for nom in ligne}
+        total += sum(default_storage.size(nom) for nom in cites if default_storage.exists(nom))
+    return total
+
+
 def _verifier_fichiers(lignes):
     for ligne in lignes:
         manquants = fichiers([ligne.avant], ligne.table_nom)

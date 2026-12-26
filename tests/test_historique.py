@@ -315,6 +315,19 @@ def test_fichier_retire_garde_puis_efface(president, monkeypatch):
         _annuler(numero, president)
 
 
+def test_depot_annule_compte_dans_le_quota_tant_que_le_fichier_reste(president, monkeypatch):
+    numero, document = _faire(president, lambda: _document(president))
+    assert volume_occupe() == 3  # contrôle : en service, compté une seule fois
+    retour = _annuler(numero, president)
+    assert not Document.objects.exists() and default_storage.exists(document.fichier.name)
+    assert volume_occupe() == 3
+    _annuler(retour, president)
+    assert volume_occupe() == 3
+    _annuler(Ligne.objects.latest("pk").pk, president)
+    monkeypatch.setattr(annulation, "FICHIERS_JOURS", -1)
+    assert annulation.purger() == (0, 1) and volume_occupe() == 0
+
+
 def test_effacer_une_personne_vaut_pour_son_historique(president):
     numero, personne = _faire(
         president, lambda: Personne.objects.create(nom="Dupont", email="dupont@example.org")
