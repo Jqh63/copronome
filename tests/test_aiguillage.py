@@ -52,7 +52,9 @@ def lancer(tmp_path):
             # Réponses posées par le test : volumes, image qui tourne, image voulue.
             script += 'case "$1 $2" in "volume ls") f=volumes ;; "image inspect") f=voulue ;;'
             script += ' "inspect -f") echo sha256:cluster ;; "inspect --format") f=actuelle ;;'
-            script += ' "compose -f") case "$*" in *importer_* | *deposer_document*)'
+            script += (
+                ' "compose -f") case "$*" in *importer_* | *deposer_document* | *entrypoint.sh\\ agent*)'
+            )
             script += " f=lots.recu ;; esac ;; esac\n"
             script += f'[ "$f" != lots.recu ] || {{ cat > "{tmp_path}/$f"; exit 0; }}\n'
             script += f'[ -z "$f" ] || cat "{tmp_path}/$f" 2>/dev/null\nexit 0\n'
@@ -563,6 +565,53 @@ def test_deposer_document_transmet_le_fichier(lancer, instance_creee, tmp_path, 
     ],
 )
 def test_deposer_document_refuse_sans_appel(lancer, instance_creee, commande, entree, motif):
+    res, appels = lancer(commande, entree)
+    assert res.returncode == 2
+    assert motif in res.stderr
+    assert appels == []
+
+
+DEMANDE = '{"methode": "GET", "chemin": "/lots/"}\n'
+
+
+@pytest.mark.parametrize(
+    ("suite", "options", "lue"),
+    [
+        ("", "", True),
+        (" appliquer", " --appliquer", True),
+        (" appliquer avec-mails", " --appliquer --avec-mails", True),
+        (" gestes", " --gestes", False),
+        (" annuler 12", " --annuler 12", False),
+        (" annuler 12 appliquer", " --annuler 12 --appliquer", False),
+    ],
+)
+def test_agent_transmet_la_demande(lancer, instance_creee, tmp_path, suite, options, lue):
+    res, appels = lancer(f"agent {ID}{suite}", DEMANDE)
+    assert res.returncode == 0, res.stderr
+    assert appels == [
+        f"docker compose -f {DEPOT}/compose.yaml -p copronome-{ID} --env-file {instance_creee} "
+        f"exec -T app /app/docker/entrypoint.sh agent{options}"
+    ]
+    assert (tmp_path / "lots.recu").read_text() == (DEMANDE if lue else "")
+
+
+@pytest.mark.parametrize(
+    ("commande", "entree", "motif"),
+    [
+        (f"agent {ID}", "", "vide"),
+        (f"agent {ID}", "x" * 22020097, "octets"),
+        (f"agent {ID} avec-mails", DEMANDE, "attendu"),
+        (f"agent {ID} rouvrir", DEMANDE, "attendu"),
+        (f"agent {ID} --rouvrir", DEMANDE, "attendu"),
+        (f"agent {ID} annuler", DEMANDE, "attendu"),
+        (f"agent {ID} annuler x", DEMANDE, "numéro"),
+        (f"agent {ID} annuler 12 avec-mails", DEMANDE, "attendu"),
+        (f"agent {ID} annuler 12 appliquer encore", DEMANDE, "trop d'arguments"),
+        ("agent", DEMANDE, "identifiant"),
+        ("agent iabsente0000", DEMANDE, "absente"),
+    ],
+)
+def test_agent_refuse_sans_appel(lancer, instance_creee, commande, entree, motif):
     res, appels = lancer(commande, entree)
     assert res.returncode == 2
     assert motif in res.stderr
