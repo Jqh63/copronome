@@ -83,6 +83,10 @@ def accueil(request):
         contexte["tuiles"] = tuiles_visibles(request.user)
         contexte["voit_problemes"] = peut(request.user, LIRE, "incidents")
         if contexte["voit_problemes"]:
+            # L'accueil a déjà de quoi lire : seul reste le bouton pour signaler, le
+            # menu mène au reste. Sans problèmes à lire, les tuiles restent la seule
+            # navigation visible au téléphone.
+            contexte["tuiles"] = [t for t in contexte["tuiles"] if t["principale"]]
             contexte["problemes"], contexte["nb_problemes"] = _problemes_en_cours(request.user)
         contexte["voit_a_venir"] = peut(request.user, LIRE, "echeances") or peut(request.user, LIRE, "agenda")
         if contexte["voit_a_venir"]:

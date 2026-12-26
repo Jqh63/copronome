@@ -3,6 +3,15 @@
 {% if user.is_authenticated %}
 <h1>Bonjour</h1>
 <p class="intro">{{ nom_instance }} — que voulez-vous faire ?</p>
+{% if tuiles %}
+<ul class="tuiles">
+  {% for tuile in tuiles %}
+  <li><a class="tuile{% if tuile.principale %} principale{% endif %}" href="{{ tuile.url }}"><span class="symbole" aria-hidden="true">{{ tuile.symbole }}</span><span><b>{{ tuile.titre }}</b><span class="meta">{{ tuile.aide }}</span></span></a></li>
+  {% endfor %}
+</ul>
+{% elif not voit_problemes %}
+<p class="vide">Votre compte n'a encore accès à aucune rubrique. Les accès sont donnés par le conseil syndical : s'il vous en manque un, demandez-le à son président.</p>
+{% endif %}
 {% if voit_problemes %}
 <section class="bloc problemes-accueil" aria-labelledby="titre-problemes">
   <h2 id="titre-problemes">Problèmes en cours ({{ nb_problemes }})</h2>
@@ -20,16 +29,6 @@
   {% endif %}
 </section>
 {% endif %}
-{% if tuiles %}
-<ul class="tuiles">
-  {% for tuile in tuiles %}
-  <li><a class="tuile{% if tuile.principale %} principale{% endif %}" href="{{ tuile.url }}"><span class="symbole" aria-hidden="true">{{ tuile.symbole }}</span><span><b>{{ tuile.titre }}</b><span class="meta">{{ tuile.aide }}</span></span></a></li>
-  {% endfor %}
-</ul>
-{% else %}
-<p class="vide">Votre compte n'a encore accès à aucune rubrique. Les accès sont donnés par le conseil syndical : s'il vous en manque un, demandez-le à son président.</p>
-{% endif %}
-
 {% if voit_a_venir %}
 <div class="a-suivre">
   <section class="bloc" aria-labelledby="titre-a-venir">

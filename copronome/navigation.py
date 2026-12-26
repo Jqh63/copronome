@@ -12,20 +12,33 @@ from django.urls import resolve, reverse
 from acces.droits import peut
 
 ENTREES = (
-    ("Lots", "lots"),
-    ("Propriétaires", "proprietaires:liste"),
     ("Problèmes", "incidents:liste"),
     ("Mes signalements", "signalements:liste"),
     ("Documents", "documents:liste"),
     ("Échéances", "echeances:liste"),
-    ("Carnet d'entretien", "carnet"),
     ("Agenda", "agenda:liste"),
     ("Assemblées", "ag:liste"),
+    ("Lots", "lots"),
+    ("Propriétaires", "proprietaires:liste"),
+    ("Carnet d'entretien", "carnet"),
     ("Eau", "eau:liste"),
-    ("Journal", "audit:journal"),
-    ("Copropriété", "identite"),
     ("Membres", "membres:liste"),
+    ("Copropriété", "identite"),
+    ("Journal", "audit:journal"),
 )
+
+# Rubriques rangées sous une seule entrée du menu, puis en onglets en tête de
+# leurs pages. Simple affichage : ni vue, ni adresse, ni droit de plus. Un groupe
+# dont le rôle ne voit qu'une rubrique s'efface devant elle.
+GROUPES = {
+    "lots": "Immeuble",
+    "proprietaires:liste": "Immeuble",
+    "carnet": "Immeuble",
+    "eau:liste": "Immeuble",
+    "membres:liste": "Gestion",
+    "identite": "Gestion",
+    "audit:journal": "Gestion",
+}
 
 
 # Tuiles de l'accueil : titre en verbe d'action, une ligne d'exemples, un
@@ -67,7 +80,7 @@ def entrees_visibles(utilisateur):
             continue
         url = reverse(nom)
         if _autorise(utilisateur, url):
-            menu.append({"libelle": libelle, "url": url})
+            menu.append({"libelle": libelle, "url": url, "groupe": GROUPES.get(nom)})
     return menu
 
 
@@ -92,8 +105,34 @@ def tuiles_visibles(utilisateur):
     return tuiles
 
 
+def _courant(chemin, url):
+    """Valeur d'`aria-current` : la page même, ou une page de la rubrique."""
+    if chemin == url:
+        return "page"
+    return "true" if chemin.startswith(url) else ""
+
+
+def menu_groupe(utilisateur, chemin):
+    """Menu affiché et onglets du groupe où se trouve la page (vide hors groupe)."""
+    groupes = {}
+    for entree in entrees_visibles(utilisateur):
+        entree["courant"] = _courant(chemin, entree["url"])
+        groupes.setdefault(entree["groupe"] or entree["url"], []).append(entree)
+    menu, onglets = [], []
+    for nom, entrees in groupes.items():
+        if len(entrees) == 1:
+            menu.append(entrees[0])
+            continue
+        actif = any(e["courant"] for e in entrees)
+        menu.append({"libelle": nom, "url": entrees[0]["url"], "courant": "true" if actif else ""})
+        if actif:
+            onglets = entrees
+    return menu, onglets
+
+
 def menu(request):
     """Processeur de contexte : rien pour l'anonyme (aucune requête en base)."""
     if not request.user.is_authenticated:
-        return {"menu": []}
-    return {"menu": entrees_visibles(request.user)}
+        return {"menu": [], "onglets": []}
+    entrees, onglets = menu_groupe(request.user, request.path)
+    return {"menu": entrees, "onglets": onglets}

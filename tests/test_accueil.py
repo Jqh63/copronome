@@ -39,7 +39,7 @@ def test_chaque_tuile_mene_a_une_page_accessible(client, demo, role):
 def test_membre_du_cs_voit_signaler_en_premier(client, demo):
     client.force_login(_compte("cs@example.org", Role.MEMBRE_CS))
     page = client.get(reverse("accueil")).content.decode()
-    assert page.index("Signaler un problème") < page.index("Consulter les documents")
+    assert "Consulter les documents" not in page  # le menu y mène
     assert 'class="tuile principale" href="/incidents/nouveau/"' in page
     assert "Problèmes en cours" in page and "À venir" in page
 
@@ -119,13 +119,20 @@ def test_a_venir_melange_echeances_et_rendez_vous_par_date(client, demo):
     assert "Contrôle lointain" not in page
 
 
-def test_problemes_en_cours_au_dessus_des_tuiles_a_venir_en_dessous(client, demo):
-    """Panel du 2026-12-19 : rien ne donnait de raison de revenir ; l'urgent se
-    voit en premier, avant les tuiles de navigation."""
+def test_signaler_puis_problemes_puis_a_venir(client, demo):
+    """Un seul bouton, puis ce qui presse : pas de tuiles qui répètent le menu."""
     auteur = _compte("president@example.org", Role.PRESIDENT)
     Incident.objects.create(
         titre="Fuite au plafond", description="x", priorite=Incident.Priorite.URGENTE, signale_par=auteur
     )
     client.force_login(auteur)
     page = client.get(reverse("accueil")).content.decode()
-    assert page.index("Fuite au plafond") < page.index('class="tuiles"') < page.index("titre-a-venir")
+    assert page.index('class="tuiles"') < page.index("Fuite au plafond") < page.index("titre-a-venir")
+    assert page.count('class="tuile') == 2  # la liste et son seul bouton
+
+
+def test_admin_lit_les_problemes_sans_bouton_ni_message_d_acces_vide(client, demo):
+    client.force_login(_compte("admin@example.org", Role.ADMIN))
+    page = client.get(reverse("accueil")).content.decode()
+    assert "Problèmes en cours" in page
+    assert 'class="tuiles"' not in page and "accès à aucune rubrique" not in page

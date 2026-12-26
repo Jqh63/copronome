@@ -100,7 +100,8 @@ CHAMPS_PAGE = {
 @pytest.mark.parametrize("role", [Role.SYNDIC_NON_PRO, Role.PRESIDENT])
 def test_page_identite_cree_puis_modifie_et_journalise(client, role):
     client.force_login(_compte("gere@example.org", role))
-    assert "Copropriété" in client.get("/").content.decode(), "entrée de menu"
+    voisine = client.get(reverse("membres:liste")).content.decode()
+    assert f'<a href="{reverse("identite")}">Copropriété</a>' in voisine, "onglet du groupe Gestion"
     reponse = client.post(reverse("identite"), CHAMPS_PAGE)
     assert reponse.status_code == 302
     assert str(Copropriete.courante()) == "Les Tilleuls (Exempleville)"
