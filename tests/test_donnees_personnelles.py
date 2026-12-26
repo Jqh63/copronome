@@ -18,7 +18,15 @@ IDENTITE = {"nom": "Démo", "commune": "Ville", "code_insee": "00000"}
 def test_publique_et_sans_nom_du_syndic_pour_l_anonyme(client):
     Copropriete.objects.create(**IDENTITE, syndic="Syndic Démo", contact_donnees="donnees@example.org")
     page = client.get(URL).content.decode()
-    for attendu in ("responsable", f"{DUREE_ANS} ans", "CNIL", "donnees@example.org", "corriger"):
+    for attendu in (
+        "responsable",
+        f"{DUREE_ANS} ans",
+        "CNIL",
+        "donnees@example.org",
+        "corriger",
+        "Anthropic",
+        "gardé 12 mois",
+    ):
         assert attendu in page, attendu
     assert "Syndic Démo" not in page
     client.force_login(_compte("copro@example.org", Role.COPROPRIETAIRE, mfa=False))
