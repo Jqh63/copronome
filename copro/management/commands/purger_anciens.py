@@ -4,9 +4,8 @@ que le décompte. N'affiche jamais un nom : numéros de fiche seulement."""
 
 from django.core.management.base import BaseCommand
 
-from agent.annulation import purger as purger_gestes
-from agent.models import DUREE_JOURS
 from copro.purge import DUREE_ANS, purger
+from historique.annulation import purger as purger_historique
 
 
 class Command(BaseCommand):
@@ -20,7 +19,10 @@ class Command(BaseCommand):
         verbe = "effacée(s)" if appliquer else "à effacer (relancer avec --appliquer)"
         self.stdout.write(f"purge ({DUREE_ANS} ans) : {len(a_effacer)} personne(s) {verbe}")
         if appliquer:
-            self.stdout.write(f"gestes de l'agent ({DUREE_JOURS} jours) : {purger_gestes()} oublié(s)")
+            lignes, fichiers = purger_historique()
+            self.stdout.write(
+                f"historique : {lignes} ligne(s) oubliée(s), {fichiers} fichier(s) retiré(s) effacé(s)"
+            )
         for personne, fin in bloquees:
             self.stdout.write(
                 f"  gardée : fiche n° {personne.pk}, dernier lien terminé le {fin:%d/%m/%Y}, "

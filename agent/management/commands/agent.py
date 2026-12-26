@@ -8,7 +8,7 @@ Première ligne : la demande en JSON, puis le contenu du fichier s'il y en a un.
      "fichier": {"champ": "fichier", "nom": "pv.pdf"}}   (sur une ligne)
 
 Sortie : une ligne JSON (statut, redirection, messages, mails, lignes changées,
-numéro du geste), puis la page telle que l'application la rend.
+numéro du geste dans l'historique), puis la page telle que l'application la rend.
 Sans --appliquer, contrôle seul : rien n'est enregistré, aucun mail ne part.
 
     manage.py agent [--appliquer [--avec-mails]] < demande
@@ -24,9 +24,10 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import OperationalError
 from django.utils import timezone
 
-from agent.annulation import annuler
-from agent.execution import Refus, compte_agent, executer
-from agent.models import Geste
+from agent.execution import compte_agent, executer
+from historique.annulation import Refus, annuler, gestes_annules
+from historique.contexte import geste
+from historique.gestes import derniers
 
 DEMANDE_MAX = 65536
 
@@ -97,32 +98,24 @@ class Command(BaseCommand):
             "redirection": resultat.redirection,
             "messages": resultat.messages,
             "mails": len(resultat.mails),
-            "changements": [
-                f"{e['modele']} {e['pk']} "
-                + ("créé" if e["avant"] is None else "supprimé" if e["apres"] is None else "modifié")
-                for e in resultat.etats
-            ],
+            "changements": [str(ligne) for ligne in resultat.lignes],
         }
         sortie = getattr(self.stdout, "_out", self.stdout)
         sortie = getattr(sortie, "buffer", sortie)
         sortie.write(json.dumps(entete, ensure_ascii=False).encode() + b"\n" + resultat.corps)
 
     def _lister(self):
-        for g in Geste.objects.all()[:50]:
-            suite = f", annulé le {timezone.localtime(g.annule_le):%d/%m/%Y %H:%M}" if g.annule_le else ""
+        annules = gestes_annules()
+        for g in derniers(acteur=compte_agent())[:50]:
+            suite = ", annulé" if g["geste"] in annules else ""
             self.stdout.write(
-                f"{g.pk}  {timezone.localtime(g.cree_le):%d/%m/%Y %H:%M}  {g.vue}  {g.chemin}  "
-                f"{len(g.etats)} ligne(s), {g.mails} mail(s){suite}"
+                f"{g['numero']}  {timezone.localtime(g['le']):%d/%m/%Y %H:%M}  {g['origine']}  "
+                f"{g['nombre']} ligne(s){suite}"
             )
 
     def _annuler(self, numero, appliquer):
-        geste, masques = annuler(numero, appliquer)
-        self.stdout.write(
-            f"geste n° {numero} annulé"
-            if appliquer
-            else f"geste n° {numero} annulable (relancer avec --appliquer)"
-        )
-        if masques:
-            self.stdout.write(f"  {len(masques)} ligne(s) retirée(s) des écrans, gardée(s) en base")
-        if geste.mails:
-            self.stdout.write(f"  {geste.mails} mail(s) déjà parti(s) : ils ne se rattrapent pas")
+        agent = compte_agent()
+        with geste(agent, "agent --annuler"):
+            lignes = annuler(numero, agent, appliquer, les_siens=True)
+        fait = "annulé" if appliquer else "annulable (relancer avec --appliquer)"
+        self.stdout.write(f"geste n° {numero} {fait} : {len(lignes)} ligne(s). Un mail parti le reste.")

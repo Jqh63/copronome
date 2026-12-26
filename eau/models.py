@@ -18,7 +18,6 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
 
-from audit.models import SansAnnulees
 from copro.models import Lot, PartieCommune
 
 
@@ -32,8 +31,6 @@ class Compteur(models.Model):
     )
     emplacement = models.CharField(max_length=200, blank=True, help_text="Ex. : gaine palière, 2ᵉ étage")
     actif = models.BooleanField(default=True, help_text="Décocher quand le compteur est déposé ou remplacé")
-
-    objects = SansAnnulees()
 
     class Meta:
         ordering = ["numero"]
@@ -106,7 +103,7 @@ class Releve(models.Model):
     )
     saisi_le = models.DateTimeField(auto_now_add=True)
 
-    objects = SansAnnulees.from_queryset(ReleveQuerySet)()
+    objects = ReleveQuerySet.as_manager()
 
     class Meta:
         ordering = ["releve_le", "saisi_le", "pk"]

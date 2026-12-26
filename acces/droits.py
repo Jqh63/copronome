@@ -38,6 +38,7 @@ DOMAINES = {
     "signalements",  # ses propres signalements, pour un copropriétaire
     "comptes",  # comptes utilisateurs, affectations, invitations
     "audit",
+    "historique",  # états d'avant de toutes les données, et leur retour
     "identite",  # nom et commune de l'instance : pages, expéditeur des mails
 }
 # Domaines qui ne se lisent qu'avec une affectation sur toute la copropriété :
@@ -50,7 +51,7 @@ DOMAINES = {
 # Un compte limité à un bâtiment ne gère pas les accès : il en donnerait de plus
 # larges que le sien. Une personne n'est rattachée à aucun bâtiment (elle a
 # souvent un parking ailleurs) : ses coordonnées ne se filtrent pas par bâtiment.
-DOMAINES_COPRO_ENTIERE = {"audit", "identite", "ag", "comptes", "personnes"}
+DOMAINES_COPRO_ENTIERE = {"audit", "historique", "identite", "ag", "comptes", "personnes"}
 METIER = {"structure", "personnes", "incidents", "documents", "agenda", "echeances", "carnet", "eau", "ag"}
 
 # Réservé au rôle copropriétaire : les autres suivent tous les problèmes par le
@@ -70,16 +71,20 @@ DROITS = {
     # CS. Mêmes droits de domaine que le président, sans les documents réservés
     # au CS (le CS contrôle le syndic). En coopératif, le président du CS est
     # syndic : il cumule les deux affectations.
-    Role.SYNDIC_NON_PRO: {d: {LIRE, ECRIRE} for d in DOMAINES_GESTION - {"audit"}} | {"audit": {LIRE}},
+    # Ni l'historique : il montre aussi ces documents.
+    Role.SYNDIC_NON_PRO: {d: {LIRE, ECRIRE} for d in DOMAINES_GESTION - {"audit", "historique"}}
+    | {"audit": {LIRE}},
     Role.MEMBRE_CS: {d: {LIRE} for d in METIER}
     | {d: {LIRE, ECRIRE} for d in ("incidents", "documents", "agenda", "echeances", "eau", "ag")},
     # Contrôleur des comptes : lit les relevés qui fondent la clé eau.
     Role.CONTROLEUR: {"documents": {LIRE}, "ag": {LIRE}, "eau": {LIRE}, "carnet": {LIRE}},
     Role.SYNDIC: {},
     # Agent (intelligence artificielle) : droits du président, choix du propriétaire
-    # de l'instance (2026-12-26). Il ne se connecte pas : il passe par la commande
-    # `agent`, qui garde l'état d'avant de chaque geste.
-    Role.AGENT: {d: {LIRE, ECRIRE} for d in DOMAINES_GESTION - {"audit"}} | {"audit": {LIRE}},
+    # de l'instance (2026-12-26), sauf les comptes : il inviterait un compte qui
+    # n'aurait plus rien d'un agent. Il ne se connecte pas : il passe par la commande
+    # `agent`, qui n'annule que ses propres gestes.
+    Role.AGENT: {d: {LIRE, ECRIRE} for d in DOMAINES_GESTION - {"audit", "historique", "comptes"}}
+    | {"audit": {LIRE}, "historique": {LIRE}},
     # Copropriétaire : ce que la loi met à la disposition de tous (documents de
     # l'immeuble et carnet d'entretien, loi n° 65-557, art. 18 I), plus ses
     # propres signalements. Des problèmes des autres (ils nomment des voisins), il
@@ -170,6 +175,10 @@ def peut(utilisateur, action, domaine, objet=None):
         ):
             return True
     return False
+
+
+def est_agent(utilisateur):
+    return any(a.role == Role.AGENT for a in utilisateur.affectations.all())
 
 
 def verifier(utilisateur, action, domaine, objet=None):

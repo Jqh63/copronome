@@ -94,8 +94,9 @@ class Document(models.Model):
     remplace = models.OneToOneField(
         "self", null=True, blank=True, on_delete=models.PROTECT, related_name="remplace_par", editable=False
     )
-    # Retrait : le fichier est effacé du disque, la fiche reste (titre,
-    # empreinte, motif) pour que le journal d'audit pointe vers quelque chose.
+    # Retrait : le fichier est effacé du disque, tout de suite ou après un délai
+    # (historique.annulation), la fiche reste (titre, empreinte, motif) pour que
+    # le journal d'audit pointe vers quelque chose.
     retire_le = models.DateTimeField(null=True, blank=True, editable=False)
     retire_par = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+", editable=False
@@ -131,9 +132,11 @@ def empreinte_sha256(fichier):
 
 def volume_occupe():
     """Place prise par les documents et les photos des problèmes (même quota)."""
-    # Un document retiré n'occupe plus de place : son fichier est effacé.
     documents = Document.objects.filter(retire_le__isnull=True).aggregate(total=models.Sum("taille"))["total"]
+    # Retiré, il occupe sa place tant que son fichier attend d'être effacé.
+    retires = Document.objects.filter(retire_le__isnull=False)
+    retires = sum(d.taille for d in retires if d.fichier.storage.exists(d.fichier.name))
     photos = apps.get_model("incidents", "Incident").objects.aggregate(total=models.Sum("photo_taille"))[
         "total"
     ]
-    return (documents or 0) + (photos or 0)
+    return (documents or 0) + retires + (photos or 0)

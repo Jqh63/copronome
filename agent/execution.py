@@ -6,10 +6,10 @@ L'agent passe par les vues existantes : mêmes formulaires, mêmes droits
 
 Une écriture est d'abord contrôlée : jouée en entier, mails retenus, puis
 défaite. Elle n'est enregistrée que sur demande, et jamais si elle enverrait
-un mail sans que ce soit demandé aussi.
+un mail sans que ce soit demandé aussi. Ce qu'elle change se lit dans
+l'historique que tient la base, qui permet aussi de l'annuler.
 """
 
-from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from django.conf import settings
@@ -27,17 +27,14 @@ from django.urls import Resolver404, resolve
 
 from acces.models import Affectation, Role
 from agent import courrier
-from agent.etats import comparer, fichiers_crees, photographier
-from agent.models import Geste
 from audit.models import Action, journaliser
+from historique.annulation import Refus, fichiers
+from historique.contexte import geste
+from historique.models import Ligne
 
 NOM = "agent"
 # Adresse à jeton, lisible depuis Internet sans compte : elle survivrait à la coupure.
 VUES_REFUSEES = {"agenda:lien_ical"}
-
-
-class Refus(Exception):
-    """Demande refusée : rien n'a changé."""
 
 
 @dataclass
@@ -48,7 +45,7 @@ class Resultat:
     redirection: str = ""
     messages: list = field(default_factory=list)
     mails: list = field(default_factory=list)
-    etats: list = field(default_factory=list)
+    lignes: list = field(default_factory=list)
     geste: int | None = None
 
 
@@ -71,18 +68,6 @@ def compte_agent(rouvrir=False):
     if not utilisateur.is_active or not utilisateur.affectations.filter(role=Role.AGENT).exists():
         raise Refus("accès de l'agent retiré.")
     return utilisateur
-
-
-@contextmanager
-def transaction_isolee():
-    """Transaction qui ne voit pas les écritures des autres : elles ne sont pas
-    prises pour celles de l'agent."""
-    dehors = not connection.in_atomic_block
-    with transaction.atomic():
-        if dehors and connection.vendor == "postgresql":
-            with connection.cursor() as curseur:
-                curseur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-        yield
 
 
 def _vue(chemin):
@@ -113,8 +98,6 @@ def _requete(utilisateur, trouvee, methode, chemin, donnees, fichier):
     requete.session = SessionStore()  # jamais enregistrée
     requete._messages = stockage_messages(requete)
     requete.resolver_match = trouvee
-    # Fichiers qu'une vue effacerait : gardés, le geste doit pouvoir s'annuler.
-    requete.fichiers_a_garder = []
     return requete
 
 
@@ -137,28 +120,38 @@ def _jouer(requete):
 
 
 def _controler(requete):
-    """Joue tout, effets d'après validation compris, puis défait tout."""
+    """Joue tout, effets d'après validation compris (les mails en font partie),
+    puis défait tout. Aucun effet n'efface de fichier : ce geste est refusé à
+    l'agent (documents.views)."""
     courrier.captures.clear()
-    with override_settings(EMAIL_BACKEND="agent.courrier.Capture"), transaction_isolee():
-        avant = photographier()
+    origine = requete.resolver_match.view_name
+    with (
+        override_settings(EMAIL_BACKEND="agent.courrier.Capture"),
+        geste(requete.user, origine) as identifiant,
+        transaction.atomic(),
+    ):
         deja = len(connection.run_on_commit)
         resultat = _jouer(requete)
         if resultat.statut < 400:
             for _, effet, _ in connection.run_on_commit[deja:]:
                 effet()
-        resultat.etats = comparer(avant, photographier())
+        resultat.lignes = list(Ligne.objects.filter(geste=identifiant))
         transaction.set_rollback(True)
         # Dans une transaction englobante, les effets différés survivraient.
         del connection.run_on_commit[deja:]
     resultat.mails = [adresse for m in courrier.captures for adresse in m.recipients()]
-    for nom in fichiers_crees(resultat.etats):
-        default_storage.delete(nom)
+    for ligne in resultat.lignes:
+        if ligne.avant is None:
+            for nom in fichiers([ligne.apres], ligne.table_nom):
+                default_storage.delete(nom)
     return resultat
 
 
 def executer(methode, chemin, donnees=None, fichier=None, appliquer=False, avec_mails=False):
     if methode not in ("GET", "POST"):
         raise Refus("méthode attendue : GET ou POST.")
+    if connection.vendor != "postgresql":
+        raise Refus("Postgres seulement : sans historique, un geste ne s'annulerait pas.")
     utilisateur = compte_agent()
     trouvee = _vue(chemin)
 
@@ -170,27 +163,29 @@ def executer(methode, chemin, donnees=None, fichier=None, appliquer=False, avec_
         return controle
     if controle.mails and not avec_mails:
         raise Refus(f"ce geste enverrait {len(controle.mails)} mail(s) : à demander avec « avec-mails ».")
-    if not controle.etats and not controle.mails:
+    if not controle.lignes and not controle.mails:
         return controle
 
     relais = settings.EMAIL_BACKEND if avec_mails else "django.core.mail.backends.dummy.EmailBackend"
-    with override_settings(EMAIL_BACKEND=relais), transaction_isolee():
-        avant = photographier()
-        demande = requete()
-        resultat = _jouer(demande)
+    with (
+        override_settings(EMAIL_BACKEND=relais),
+        geste(utilisateur, trouvee.view_name) as identifiant,
+        transaction.atomic(),
+    ):
+        resultat = _jouer(requete())
         if resultat.statut >= 400:
             transaction.set_rollback(True)
             return resultat
-        resultat.etats = comparer(avant, photographier())
+        resultat.lignes = list(Ligne.objects.filter(geste=identifiant))
         resultat.mails = controle.mails
-        geste = Geste.objects.create(
-            vue=trouvee.view_name,
-            chemin=chemin.partition("?")[0][:255],
-            etats=resultat.etats,
-            fichiers=demande.fichiers_a_garder,
-            mails=len(controle.mails),
-        )
-        resultat.geste = geste.pk
+        resultat.geste = resultat.lignes[0].pk if resultat.lignes else None
         # Jamais les valeurs saisies : le journal, en ajout seul, échappe à la purge.
-        journaliser(Action.AGENT_GESTE, acteur=utilisateur, objet=geste, mails=geste.mails)
+        journaliser(
+            Action.AGENT_GESTE,
+            acteur=utilisateur,
+            geste=resultat.geste,
+            page=trouvee.view_name,
+            lignes=len(resultat.lignes),
+            mails=len(resultat.mails),
+        )
     return resultat

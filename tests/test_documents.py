@@ -366,6 +366,7 @@ def _document(visibilite, batiment=None):
 ATTENDU_LECTURE = {
     Role.ADMIN: {"cs": 200, "comptes": 200, "tous": 200},
     Role.PRESIDENT: {"cs": 200, "comptes": 200, "tous": 200},
+    Role.AGENT: {"cs": 200, "comptes": 200, "tous": 200},
     Role.MEMBRE_CS: {"cs": 200, "comptes": 200, "tous": 200},
     Role.CONTROLEUR: {"cs": 404, "comptes": 200, "tous": 200},
     # Pas encore de droit « lire documents » : rien, même un document « tous ».

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titre %}Geste n° {{ numero }} — {{ nom_instance }}{% endblock %}
+{% block retour %}<a class="retour" href="{% url 'historique:liste' %}">← Retour à l'historique</a>{% endblock %}
+{% block contenu %}
+<h1>Geste n° {{ numero }}</h1>
+<p class="meta">{{ le|date:"d/m/Y H:i:s" }} · {{ auteur }}{% if est_annulation %} · retour en arrière{% endif %}{% if origine %} · {{ origine }}{% endif %}</p>
+{% for nom, operation, champs in lignes %}
+<h2>{{ nom|capfirst }} : {{ operation }}</h2>
+{% if champs %}<ul>
+  {% for champ, avant, apres in champs %}<li><strong>{{ champ|capfirst }}</strong> : {{ avant|default_if_none:"(vide)"|default:"(vide)" }} → {{ apres|default_if_none:"(vide)"|default:"(vide)" }}</li>{% endfor %}
+</ul>{% else %}<p>Contenu effacé.</p>{% endif %}
+{% endfor %}
+{% if modifiable %}
+<h2>Revenir en arrière</h2>
+{% if refus %}<p>Impossible : {{ refus }}</p>
+{% else %}<p>Tout ce geste sera défait, rien d'autre. Un mail déjà parti ne se rattrape pas. Ce retour pourra lui-même être annulé.</p>
+<form method="post" action="{% url 'historique:defaire' numero %}">{% csrf_token %}<button type="submit">Annuler ce geste</button></form>{% endif %}
+{% endif %}
+{% endblock %}

@@ -52,33 +52,7 @@ class Action(models.TextChoices):
     AG_ENVOI_MODIFIE = "ag_envoi_modifie", "Envoi d'AG modifié"
     AG_ENVOI_EFFACE = "ag_envoi_efface", "Envoi d'AG effacé"
     AGENT_GESTE = "agent_geste", "Geste de l'agent"
-    AGENT_ANNULATION = "agent_annulation", "Geste de l'agent annulé"
-
-
-class LigneAnnulee(models.Model):
-    """Ligne écrite par l'agent puis annulée, qu'un journal en ajout seul empêche
-    d'effacer : elle reste en base et ne se lit plus dans l'application."""
-
-    modele = models.CharField(max_length=60)
-    objet_id = models.BigIntegerField()
-    cree_le = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        verbose_name = "ligne annulée"
-        verbose_name_plural = "lignes annulées"
-        constraints = [models.UniqueConstraint(fields=["modele", "objet_id"], name="ligne_annulee_unique")]
-
-    def __str__(self):
-        return f"{self.modele} n° {self.objet_id}"
-
-
-class SansAnnulees(models.Manager):
-    """Gestionnaire par défaut des modèles concernés : listes, fiches et
-    relations ignorent les lignes annulées."""
-
-    def get_queryset(self):
-        annulees = LigneAnnulee.objects.filter(modele=self.model._meta.label_lower)
-        return super().get_queryset().exclude(pk__in=annulees.values("objet_id"))
+    GESTE_ANNULE = "geste_annule", "Geste annulé"
 
 
 class JournalAuditQuerySet(models.QuerySet):

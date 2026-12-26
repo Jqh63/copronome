@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titre %}Historique — {{ nom_instance }}{% endblock %}
+{% block contenu %}
+<h1>Historique</h1>
+<p class="explication">Tout ce qui a changé depuis 12 mois. Ouvrez une ligne pour voir l'état d'avant et y revenir.</p>
+<ul class="liste-courte">
+{% for g in page %}
+  <li><a href="{% url 'historique:detail' g.numero %}">{% for nom, operation in g.resume %}{{ nom }} {{ operation }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if g.reste > 0 %} et {{ g.reste }} autre{{ g.reste|pluralize }}{% endif %}</a>
+    <span class="meta">{{ g.le|date:"d/m/Y H:i" }} · {{ g.auteur }}{% if g.annulation %} · retour en arrière{% endif %}{% if g.annule %} · <strong>annulé</strong>{% endif %}</span></li>
+{% empty %}
+  <li>Rien n'a changé pour l'instant.</li>
+{% endfor %}
+</ul>
+{% if page.paginator.num_pages > 1 %}
+<nav aria-label="Pages">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Précédente</a>{% endif %}
+  Page {{ page.number }} sur {{ page.paginator.num_pages }}
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Suivante</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

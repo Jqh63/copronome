@@ -21,7 +21,8 @@ from django.db import connection, transaction
 from psycopg import sql
 
 JOURNAUX = ["audit_journalaudit", "incidents_evenement", "echeances_realisation", "eau_releve"]
-LECTURE_SEULE = ["django_migrations"]
+# historique_ligne : écrite par les triggers, sous le propriétaire (historique/base.sql).
+LECTURE_SEULE = ["django_migrations", "historique_ligne"]
 
 
 class Command(BaseCommand):

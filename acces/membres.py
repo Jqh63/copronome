@@ -26,11 +26,11 @@ from audit.models import Action, journaliser
 from copro.identite import espace, expediteur, nom_affiche, pied_de_mail
 
 ROLES_GERES = (Role.MEMBRE_CS, Role.PRESIDENT, Role.CONTROLEUR, Role.SYNDIC_NON_PRO, Role.COPROPRIETAIRE)
-GERANTS = {Role.ADMIN, Role.PRESIDENT, Role.AGENT}
+GERANTS = {Role.ADMIN, Role.PRESIDENT}
 
 
 def roles_retirables(utilisateur):
-    """L'agent se coupe depuis l'écran, mais ne s'invite pas."""
+    """L'accès de l'agent se retire depuis l'écran, mais ne s'y donne pas."""
     roles = roles_geres(utilisateur)
     return (*roles, Role.AGENT) if roles else ()
 

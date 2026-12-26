@@ -18,6 +18,7 @@ pytestmark = pytest.mark.django_db
 ATTENDU = {
     Role.ADMIN: 200,
     Role.PRESIDENT: 200,
+    Role.AGENT: 200,
     Role.MEMBRE_CS: 403,
     Role.CONTROLEUR: 403,
     Role.SYNDIC_NON_PRO: 200,

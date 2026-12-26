@@ -125,6 +125,7 @@ ssh <alias> deployer-instance <id>                # instance active à l'image a
 ssh <alias> importer-lots <id> [appliquer] < lots.tsv   # lots et tantièmes (`manage.py importer_lots`), 64 Kio au plus ; contrôle seul sans `appliquer` ; refusé si la base a déjà des lots
 ssh <alias> importer-suivi <id> [appliquer] < suivi.json   # identité et échéances (`manage.py importer_suivi`), 64 Kio au plus ; contrôle seul sans `appliquer` ; ne modifie rien de déjà saisi
 ssh <alias> deposer-document <id> [appliquer] < fiche-et-fichier   # un document (`manage.py deposer_document`) : fiche JSON sur la première ligne, puis le fichier ; contrôle seul sans `appliquer` ; visible du conseil syndical seul
+ssh <alias> agent <id> [appliquer [avec-mails]] < demande   # un geste de l'agent (`manage.py agent`) ; aussi `agent <id> gestes` et `agent <id> annuler <n> [appliquer]`
 ssh <alias> deployer-comptabilite [arreter]       # essai de comptabilité (ci-dessous) : démarre l'image épinglée, ou l'arrête en gardant les données
 ssh <alias> charger-comptabilite [remplacer] < archive.lbkf   # jeu à noms fictifs, 20 Mio au plus ; `remplacer` écarte le jeu en cours, gardé une fois
 ssh <alias> redemarrer                            # redémarrage dans 15 s, détaché, sous le verrou (une sauvegarde ou un tir en cours finit d'abord) ; refusé pendant une mise à jour apt et dans les 10 min après un démarrage ; preuve : `etat` (ligne `demarrage` différente)
@@ -139,6 +140,10 @@ ssh <alias> redemarrer                            # redémarrage dans 15 s, dét
 - **Charger une archive, c'est exécuter du code** : la restauration de Diacamma évalue une partie du fichier. `gerer.py` contrôle l'archive d'abord, dans un conteneur jetable sans réseau et un dossier neuf ; l'essai en cours n'est remplacé que si tout a réussi, autres comptes fermés et `admin/admin` refusé.
 - **Mettre à jour l'image** : `comptabilite.yml` la publie sous `comptabilite-<SHA>` ; son empreinte s'écrit dans `comptabilite/image` par une PR, puis pin, ack et `deployer-comptabilite`.
 - **Avant toute donnée réelle** : retirer `charger-comptabilite` du canal (sa clé suffirait à lire les données) et mettre en place la sauvegarde. L'essai n'est pas sauvegardé.
+
+### Historique des données
+
+Sous Postgres, la base note l'état d'avant et d'après de chaque ligne métier, quel que soit le chemin d'écriture (`historique/base.sql`, triggers posés après chaque `migrate`). Le rôle de l'app ne peut que lire cet historique. Un président annule un geste depuis la page « Historique » : tout ou rien, refusé si une ligne a changé depuis, si l'application a changé de schéma ou si l'assemblée est close ; l'annulation s'annule aussi. Durée : 12 mois ; un fichier retiré reste 90 jours. Les comptes et accès sont notés, mais ne se remettent que depuis « Membres ». Limites : l'auteur est déclaré par l'app, et le propriétaire de la base garde tout pouvoir : seule une sauvegarde hors de sa portée protège d'un administrateur.
 
 ### Retour arrière
 

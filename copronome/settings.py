@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     "eau",
     "ag",
     "audit",
+    "historique",
     "agent",
 ]
 
@@ -95,6 +96,8 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
     "acces.middleware.SecondFacteurObligatoire",
+    # En dernier : n'entoure que la vue.
+    "historique.contexte.HistoriqueGestes",
 ]
 
 ROOT_URLCONF = "copronome.urls"
