@@ -156,7 +156,7 @@ def test_sans_appliquer_rien_ne_change(agent, media):
     avant = _etat()
     entete, _ = agent("POST", "/agenda/nouveau/", donnees=RDV)
     assert entete["statut"] == 302 and not entete["enregistre"]
-    assert entete["changements"] and "créé" in entete["changements"][0]
+    assert entete["changements"] and "création" in entete["changements"][0]
     entete, _ = _deposer(agent)
     assert entete["statut"] == 302
     assert _etat() == avant

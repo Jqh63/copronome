@@ -31,13 +31,20 @@ def libelle(ligne):
     return f"{genre} « {nom} »" if nom else f"{genre} n° {ligne.objet_id}"
 
 
+def _texte(v):
+    """Absent et texte vide se lisent pareil ; 0 et « non » restent des valeurs."""
+    if v is None or v == "":
+        return "(vide)"
+    return {True: "oui", False: "non"}[v] if isinstance(v, bool) else str(v)
+
+
 def changements(ligne):
-    """[(champ, avant, après)] pour les seuls champs qui diffèrent."""
+    """[(champ, avant, après)] pour les seuls champs qui diffèrent, textes prêts à lire."""
     modele = _modeles().get(ligne.table_nom)
     noms = {c.column: str(c.verbose_name) for c in modele._meta.concrete_fields} if modele else {}
     avant, apres = ligne.avant or {}, ligne.apres or {}
     return [
-        (noms.get(c, c), avant.get(c), apres.get(c))
+        (noms.get(c, c), _texte(avant.get(c)), _texte(apres.get(c)))
         for c in sorted(avant.keys() | apres.keys())
-        if c != "id" and avant.get(c) != apres.get(c)
+        if c != "id" and _texte(avant.get(c)) != _texte(apres.get(c))
     ]

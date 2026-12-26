@@ -7,8 +7,8 @@
 {% for nom, operation, champs in lignes %}
 <h2>{{ nom|capfirst }} : {{ operation }}</h2>
 {% if champs %}<ul>
-  {% for champ, avant, apres in champs %}<li><strong>{{ champ|capfirst }}</strong> : {{ avant|default_if_none:"(vide)"|default:"(vide)" }} → {{ apres|default_if_none:"(vide)"|default:"(vide)" }}</li>{% endfor %}
-</ul>{% else %}<p>Contenu effacé.</p>{% endif %}
+  {% for champ, avant, apres in champs %}<li><strong>{{ champ|capfirst }}</strong> : {{ avant }} → {{ apres }}</li>{% endfor %}
+</ul>{% elif operation == "effacement" %}<p>Contenu effacé.</p>{% endif %}
 {% endfor %}
 {% if modifiable %}
 <h2>Revenir en arrière</h2>

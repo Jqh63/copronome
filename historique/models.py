@@ -30,9 +30,9 @@ class Ligne(models.Model):
         indexes = [models.Index(fields=["table_nom", "objet_id"], name="historique_objet")]
 
     def __str__(self):
-        return f"{self.table_nom} n° {self.objet_id} {self.get_operation()}"
+        return f"{self.table_nom} n° {self.objet_id} : {self.get_operation()}"
 
     def get_operation(self):
         if self.effacee:
-            return "effacé"
-        return "créé" if self.avant is None else "supprimé" if self.apres is None else "modifié"
+            return "effacement"
+        return "création" if self.avant is None else "suppression" if self.apres is None else "modification"

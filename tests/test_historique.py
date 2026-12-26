@@ -21,6 +21,7 @@ from eau.models import Compteur, Releve
 from historique import annulation
 from historique.annulation import Refus, annuler, gestes_annules
 from historique.contexte import geste
+from historique.gestes import changements
 from historique.models import Ligne
 from historique.suivi import METIER, SANS_HISTORIQUE, poser, tables_suivies
 from incidents.models import Evenement, Incident, journaliser
@@ -419,3 +420,18 @@ def test_dater_un_effacement_ne_suffit_pas_a_vider_l_historique(droits):  # noqa
             f" SELECT historique_effacer('copro_personne', {personne.pk})"
         )
     assert not Ligne.objects.filter(table_nom="copro_personne", effacee=True).exists()
+
+
+def test_page_dit_l_operation_en_clair_et_tait_les_champs_restes_vides(client, president):
+    numero, _ = _faire(president, lambda: Personne.objects.create(nom="Dupont", email="d@example.org"))
+    client.force_login(president)
+    page = client.get(f"/historique/{numero}/").content.decode()
+    assert "Personne « Dupont » : création" in page
+    assert "(vide) → d@example.org" in page
+    assert "(vide) → (vide)" not in page
+    assert "personne « Dupont » : création" in client.get("/historique/").content.decode()
+
+
+def test_zero_et_non_ne_se_lisent_pas_vide():
+    ligne = Ligne(table_nom="x", avant={"n": 0, "ok": False, "t": None}, apres={"n": 2, "ok": True, "t": ""})
+    assert changements(ligne) == [("n", "0", "2"), ("ok", "non", "oui")]
