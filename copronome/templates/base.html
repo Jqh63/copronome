@@ -27,7 +27,7 @@
       <ul>
         <li><a href="{% url 'accueil' %}"{% if request.path == "/" %} aria-current="page"{% endif %}>Accueil</a></li>
         {% for entree in menu %}
-        <li><a href="{{ entree.url }}"{% if request.path == entree.url %} aria-current="page"{% endif %}>{{ entree.libelle }}</a></li>
+        <li><a href="{{ entree.url }}"{% if entree.courant %} aria-current="{{ entree.courant }}"{% endif %}>{{ entree.libelle }}</a></li>
         {% endfor %}
         <li><a href="{% url 'aide' %}"{% if request.path == "/aide/" %} aria-current="page"{% endif %}>Aide</a></li>
       </ul>
@@ -38,7 +38,7 @@
         <ul>
           <li><a href="{% url 'accueil' %}"{% if request.path == "/" %} aria-current="page"{% endif %}>Accueil</a></li>
           {% for entree in menu %}
-          <li><a href="{{ entree.url }}"{% if request.path == entree.url %} aria-current="page"{% endif %}>{{ entree.libelle }}</a></li>
+          <li><a href="{{ entree.url }}"{% if entree.courant %} aria-current="{{ entree.courant }}"{% endif %}>{{ entree.libelle }}</a></li>
           {% endfor %}
           <li><a href="{% url 'aide' %}"{% if request.path == "/aide/" %} aria-current="page"{% endif %}>Aide</a></li>
         </ul>
@@ -47,6 +47,15 @@
     {% endif %}
   </header>
   <main id="contenu">
+    {% if onglets %}
+    <nav class="sous-menu" aria-label="Rubriques voisines">
+      <ul>
+        {% for entree in onglets %}
+        <li><a href="{{ entree.url }}"{% if entree.courant %} aria-current="{{ entree.courant }}"{% endif %}>{{ entree.libelle }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+    {% endif %}
     {% block retour %}{% if request.path != "/" %}<a class="retour" href="{% url 'accueil' %}">← Retour à l'accueil</a>{% endif %}{% endblock %}
     {% if messages %}
     <div class="messages">

@@ -54,12 +54,12 @@ a:hover { color: var(--prim-fonce); text-decoration-thickness: 2px; }
 .nav { border-top: 1px solid var(--trait); }
 .nav ul { max-width: 64rem; margin: 0 auto; padding: 0 1rem; display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; }
 .nav a {
-  display: flex; align-items: center; min-height: 48px; padding: 0 0.9rem;
+  display: flex; align-items: center; min-height: 48px; padding: 0 0.7rem;
   color: var(--texte); text-decoration: none; font-weight: 500;
   border-bottom: 4px solid transparent;
 }
 .nav a:hover { border-bottom-color: var(--bord); }
-.nav a[aria-current="page"] { border-bottom-color: var(--prim); color: var(--prim); font-weight: 700; }
+.nav a[aria-current] { border-bottom-color: var(--prim); color: var(--prim); font-weight: 700; }
 
 /* Menu repliable sur téléphone (<details> natif : aucun script) */
 .menu-mobile { display: none; }
@@ -198,7 +198,7 @@ input[type="file"]::file-selector-button { margin-right: 0.75rem; padding: 0.35r
 .compte-page label:has(input[type="checkbox"]), .compte-page input[type="checkbox"] + label { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; }
 .sous-menu ul { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; list-style: none; }
 .sous-menu a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border: 2px solid var(--trait); border-radius: 999px; text-decoration: none; }
-.sous-menu a[aria-current="page"] { border-color: var(--prim); background: var(--prim-clair); font-weight: 700; }
+.sous-menu a[aria-current] { border-color: var(--prim); background: var(--prim-clair); font-weight: 700; }
 
 /* Page Aide : sommaire en liens tactiles, définitions du lexique aérées */
 .sommaire ul { list-style: none; padding: 0; margin: 0 0 1.5rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
@@ -262,7 +262,7 @@ form + form { margin-top: 0.75rem; }
   .menu-mobile[open] summary::before { content: "✕"; }
   .menu-mobile ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.25rem; }
   .menu-mobile a { display: flex; align-items: center; min-height: 48px; padding: 0 1rem; border-radius: 8px; background: var(--fond); color: var(--texte); text-decoration: none; }
-  .menu-mobile a[aria-current="page"] { background: var(--prim-clair); color: var(--prim); font-weight: 700; }
+  .menu-mobile a[aria-current] { background: var(--prim-clair); color: var(--prim); font-weight: 700; }
   main button, main input[type="submit"], .titre-ligne .bouton { width: 100%; }
   .tuiles { grid-template-columns: 1fr; }
   /* Au doigt, sur 320 px : boîtes et boutons empilés pas collés (Yann, 2026-12-20). */
@@ -272,7 +272,7 @@ form + form { margin-top: 0.75rem; }
 
 /* Impression : contenu seul, noir sur blanc */
 @media print {
-  .entete, .pied, .evitement, main form button, .retour { display: none; }
+  .entete, .sous-menu, .pied, .evitement, main form button, .retour { display: none; }
   body { background: #fff; color: #000; }
   main { max-width: none; padding: 0; }
   table { display: table; border-color: #000; }
