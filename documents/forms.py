@@ -6,8 +6,9 @@ from django.db import models
 from django.template.defaultfilters import filesizeformat
 
 from acces.droits import visibilite_permise
+from documents.familles import choix_par_famille
 from documents.metadonnees import sans_metadonnees
-from documents.models import Document, Visibilite, empreinte_sha256, volume_occupe
+from documents.models import Categorie, Document, Visibilite, empreinte_sha256, volume_occupe
 from documents.validation import TYPES, detecter_type
 
 
@@ -72,7 +73,7 @@ class DocumentForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["categorie"].choices = [
             ("", "Choisir une catégorie"),
-            *(c for c in self.fields["categorie"].choices if c[0]),
+            *choix_par_famille(Categorie.values),
         ]
         self.fields["batiment"].empty_label = "Toute la copropriété"
         if visibilites is not None:

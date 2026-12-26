@@ -1,0 +1,15 @@
+  <li class="fiche">
+    <a class="fiche-titre" href="{% url 'documents:telecharger' document.pk %}">{{ document.titre }}</a>
+    <span class="meta">{% if document.date_document %}{{ document.date_document|date:"d/m/Y" }} · {% endif %}{{ document.get_categorie_display }}{% if document.batiment %} · {{ document.batiment }}{% endif %}</span>
+    {% if document.modifiable %}<span class="meta">Visible par : {{ document.get_visibilite_display }}</span>{% endif %}
+    <details class="plus">
+      <summary>{% if document.modifiable %}Détails et modifications{% else %}Détails{% endif %}<span class="lecteur-ecran"> de « {{ document.titre }} »</span></summary>
+      <ul class="liste-courte">
+        <li>Déposé le {{ document.depose_le|date:"d/m/Y" }}, {{ document.taille|filesizeformat }}</li>
+        <li>Concerne : {{ document.batiment|default:"toute la copropriété" }}</li>
+        <li>Conservation : {{ document.conservation.libelle }}<span class="meta">{{ document.conservation.regle.justification }}</span></li>
+        {% if document.remplace %}<li>Remplace <a href="{% url 'documents:telecharger' document.remplace.pk %}">la version du {{ document.remplace.depose_le|date:"d/m/Y" }}</a></li>{% endif %}
+      </ul>
+      {% if document.modifiable %}<div class="actions"><a class="bouton second" href="{% url 'documents:remplacer' document.pk %}">Remplacer</a><a class="bouton second" href="{% url 'documents:visibilite' document.pk %}">Changer qui le voit</a><a class="bouton second" href="{% url 'documents:retirer' document.pk %}">Retirer</a></div>{% endif %}
+    </details>
+  </li>

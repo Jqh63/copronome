@@ -2,27 +2,32 @@
 {% block titre %}Propriétaires — {{ nom_instance }}{% endblock %}
 {% block contenu %}
 <h1>Propriétaires</h1>
-<p class="explication">Qui possède chaque lot aujourd'hui. Touchez un nom pour voir ses coordonnées. Ces informations sont personnelles : ne les diffusez pas.</p>
+<p class="explication">Qui possède chaque lot aujourd'hui.{% if batiments|length > 1 %} Touchez un bâtiment, puis un nom{% else %} Touchez un nom{% endif %} pour voir ses coordonnées. Ces informations sont personnelles : ne les diffusez pas.</p>
 {% if modifiable %}<div class="actions">
   {% if import_possible %}<a class="bouton" href="{% url 'proprietaires:importer' %}">Importer un tableau</a>{% endif %}
   <a class="bouton second" href="{% url 'proprietaires:ajouter_personne' %}">Ajouter une personne</a>
 </div>{% endif %}
 {% if sans_proprietaire %}<p><strong>{{ sans_proprietaire }} lot{{ sans_proprietaire|pluralize }} sans propriétaire connu</strong> : la feuille de présence d'une assemblée ne peut pas s'ouvrir tant qu'il en reste.</p>{% endif %}
+{% for batiment, lots in batiments %}
+<details class="section"{% if batiments|length == 1 %} open{% endif %}>
+  <summary><span>{{ batiment }}</span> <span class="meta">{{ lots|length }} lot{{ lots|length|pluralize }}</span></summary>
 <table class="empilable fiches-mobile">
   <thead><tr><th>Lot</th><th>Propriétaires</th><th>Depuis le</th>{% if modifiable %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for lot in lots %}
     <tr>
-      <td>{{ lot.numero }}<br><small>{{ lot.get_type_display }}, {{ lot.batiment }}</small></td>
+      <td>{{ lot.numero }}<br><small>{{ lot.get_type_display }}</small></td>
       <td data-titre="Propriétaires">{% for d in lot.en_cours %}<a href="{% url 'proprietaires:personne' d.personne_id %}">{{ d.personne }}</a>{% if d.nature != "pleine_propriete" %} <small>({{ d.get_nature_display|lower }}, {{ d.quote_part }})</small>{% endif %}{% if not forloop.last %}<br>{% endif %}{% empty %}Inconnu{% endfor %}</td>
       <td data-titre="Depuis le">{{ lot.en_cours.0.debut|date:"d/m/Y" }}</td>
-      {% if modifiable %}<td><a class="bouton second" href="{% url 'proprietaires:changer' lot.pk %}">Changer<span class="lecteur-ecran"> les propriétaires du lot {{ lot.numero }}</span></a></td>{% endif %}
+      {% if modifiable %}<td class="geste"><a class="bouton second" href="{% url 'proprietaires:changer' lot.pk %}">Changer<span class="lecteur-ecran"> les propriétaires du lot {{ lot.numero }}</span></a></td>{% endif %}
     </tr>
-  {% empty %}
-    <tr><td colspan="4">Aucun lot enregistré.</td></tr>
   {% endfor %}
   </tbody>
 </table>
+</details>
+{% empty %}
+<p class="vide">Aucun lot enregistré.</p>
+{% endfor %}
 {% if autres %}
 <h2>Personnes sans lot aujourd'hui</h2>
 <p class="meta">Anciens propriétaires, occupants, ou personnes ajoutées sans lot.</p>

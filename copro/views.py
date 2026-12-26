@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from acces.droits import ECRIRE, LIRE, batiments_visibles, exige
 from audit.models import Action, journaliser
+from copro.listes import par_batiment
 from copro.models import Copropriete, Lot
 
 
@@ -14,7 +15,7 @@ def liste_lots(request):
     visibles = batiments_visibles(request.user, LIRE, "structure")
     if visibles is not None:
         lots = lots.filter(batiment_id__in=visibles)
-    return render(request, "copro/lots.html", {"lots": lots})
+    return render(request, "copro/lots.html", {"batiments": par_batiment(lots)})
 
 
 class IdentiteForm(forms.ModelForm):

@@ -16,6 +16,7 @@ from acces.droits import (
 )
 from audit.models import Action, journaliser
 from documents.conservation import echeance, erreur_encore_possible, retrait_bloque
+from documents.familles import NB_DERNIERS, SEUIL, choix_par_famille, sections
 from documents.forms import (
     DocumentForm,
     RaisonRetrait,
@@ -24,7 +25,7 @@ from documents.forms import (
     VisibiliteForm,
     renseigner_fichier,
 )
-from documents.models import Categorie, Document
+from documents.models import Document
 from documents.validation import TYPES
 
 
@@ -51,8 +52,10 @@ def liste(request):
         "documents/liste.html",
         {
             "documents": documents,
+            "derniers": documents[:NB_DERNIERS],
+            "sections": sections(documents) if len(documents) > SEUIL and not categorie else [],
             "categorie": categorie,
-            "categories": [c for c in Categorie.choices if c[0] in presentes or c[0] == categorie],
+            "familles": choix_par_famille({*presentes, categorie}),
             "peut_deposer": peut(request.user, ECRIRE, "documents"),
         },
     )

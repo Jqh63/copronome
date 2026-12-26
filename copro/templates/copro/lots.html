@@ -2,18 +2,24 @@
 {% block titre %}Lots — {{ nom_instance }}{% endblock %}
 {% block contenu %}
 <h1>Lots</h1>
-<p class="explication">Les appartements, caves et parkings de la copropriété, avec la part des charges de chacun.</p>
-<table class="empilable fiches-mobile">
-  <thead><tr><th>Lot</th><th>Bâtiment</th><th>Type</th><th>Étage</th><th><a href="{% url 'aide' %}#tantiemes">Part des charges</a></th></tr></thead>
-  <tbody>
-  {% for lot in lots %}
-    <tr>
-      <td>{{ lot.numero }}</td><td data-titre="Bâtiment">{{ lot.batiment }}</td><td data-titre="Type">{{ lot.get_type_display }}</td><td data-titre="Étage">{{ lot.etage|default_if_none:"" }}</td>
-      <td data-titre="Part des charges">{% for t in lot.tantiemes.all %}{{ t.cle }} : {{ t.valeur }}/{{ t.cle.base }}{% if not forloop.last %} · {% endif %}{% endfor %}</td>
-    </tr>
-  {% empty %}
-    <tr><td colspan="5">Aucun lot visible.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+<p class="explication">Les appartements, caves et parkings de la copropriété, avec la part des charges de chacun.{% if batiments|length > 1 %} Touchez un bâtiment pour voir ses lots.{% endif %}</p>
+<p><a href="{% url 'aide' %}#tantiemes">Comprendre la part des charges</a></p>
+{% for batiment, lots in batiments %}
+<details class="section"{% if batiments|length == 1 %} open{% endif %}>
+  <summary><span>{{ batiment }}</span> <span class="meta">{{ lots|length }} lot{{ lots|length|pluralize }}</span></summary>
+  <table class="empilable fiches-mobile">
+    <thead><tr><th>Lot</th><th>Part des charges</th></tr></thead>
+    <tbody>
+    {% for lot in lots %}
+      <tr>
+        <td>{{ lot.numero }}<br><small>{{ lot.get_type_display }}{% if lot.etage is not None %}, étage {{ lot.etage }}{% endif %}</small></td>
+        <td data-titre="Part des charges">{% for t in lot.tantiemes.all %}{{ t.cle }} : {{ t.valeur }}/{{ t.cle.base }}{% if not forloop.last %} · {% endif %}{% endfor %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% empty %}
+<p class="vide">Aucun lot visible.</p>
+{% endfor %}
 {% endblock %}
