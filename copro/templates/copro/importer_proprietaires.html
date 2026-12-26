@@ -23,10 +23,10 @@
 {% if resultat %}
 <h2>Tableau lu : à relire avant d'enregistrer</h2>
 {% if absents %}<p><strong>Lots absents du tableau</strong>, qui resteront sans propriétaire : {% for lot in absents %}{{ lot.numero }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
-<table>
+<table class="empilable fiches-mobile">
   <thead><tr><th>Lot</th><th>Propriétaires</th><th>Depuis le</th></tr></thead>
   <tbody>{% for lot, titres, date in resultat %}
-    <tr><td>{{ lot.numero }}</td><td>{% for t in titres %}{{ t.personne }}{% if t.part != 1 %} ({{ t.part }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</td><td>{{ date|date:"d/m/Y" }}</td></tr>{% endfor %}
+    <tr><td>{{ lot.numero }}</td><td data-titre="Propriétaires">{% for t in titres %}{{ t.personne }}{% if t.part != 1 %} ({{ t.part }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</td><td data-titre="Depuis le">{{ date|date:"d/m/Y" }}</td></tr>{% endfor %}
   </tbody>
 </table>
 {% endif %}

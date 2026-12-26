@@ -2,7 +2,7 @@
 {% block contenu %}
 {% if user.is_authenticated %}
 <h1>Bonjour</h1>
-<p class="intro">{{ nom_instance }} — que voulez-vous faire ?</p>
+<p class="intro">Que voulez-vous faire ?</p>
 {% if voit_problemes %}
 <section class="bloc problemes-accueil" aria-labelledby="titre-problemes">
   <h2 id="titre-problemes">Problèmes en cours ({{ nb_problemes }})</h2>
