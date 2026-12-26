@@ -22,7 +22,7 @@
 {% for resolution in resolutions %}
   <li class="bloc" id="resolution-{{ resolution.numero }}">
     <h3>{{ resolution.numero }}. {{ resolution.titre }}</h3>
-    {% if resolution.condition %}<p class="condition">Votée seulement si la résolution n° {{ resolution.condition.numero }} est rejetée.</p>{% endif %}
+    {% if resolution.condition %}<p class="condition">Votée seulement si la résolution n° {{ resolution.condition.numero }} est {% if resolution.si_adoption_de_id %}adoptée{% else %}rejetée{% endif %}.</p>{% endif %}
     {% if resolution.a_completer %}<p class="avertissement">Texte à compléter : il reste des « … ».</p>{% endif %}
     <p>{{ resolution.texte|linebreaksbr }}</p>
     <p class="meta"><strong>{{ resolution.get_majorite_display }}</strong>{% if resolution.fondement %} — {{ resolution.fondement }}{% endif %}<br>{{ resolution.explication_majorite }}</p>

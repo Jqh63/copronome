@@ -25,7 +25,7 @@
   {% for resolution in resolutions %}
   <section class="question">
     <h2>Question n° {{ resolution.numero }} : {{ resolution.titre }}</h2>
-    {% if resolution.condition %}<p><strong>À soumettre au vote seulement si la question n° {{ resolution.condition.numero }} n'est pas adoptée.</strong></p>{% endif %}
+    {% if resolution.condition %}<p><strong>À soumettre au vote seulement si la question n° {{ resolution.condition.numero }} {% if resolution.si_adoption_de_id %}est adoptée{% else %}n'est pas adoptée{% endif %}.</strong></p>{% endif %}
     {% if resolution.expose %}<p>{{ resolution.expose|linebreaksbr }}</p>{% endif %}
     <p><strong>{% if resolution.majorite == "sans_vote" %}Point d'information{% else %}Projet de résolution{% endif %} :</strong> {{ resolution.texte|linebreaksbr }}</p>
     <p>{{ resolution.get_majorite_display }}{% if resolution.fondement %} — {{ resolution.fondement }}{% endif %}</p>

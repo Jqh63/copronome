@@ -23,7 +23,7 @@ class LectureSeule:
 class ResolutionInline(LectureSeule, admin.TabularInline):
     model = Resolution
     extra = 0
-    fields = ["rang", "titre", "majorite", "si_rejet_de"]
+    fields = ["rang", "titre", "majorite", "si_rejet_de", "si_adoption_de"]
 
 
 @admin.register(AssembleeGenerale)

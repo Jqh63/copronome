@@ -7,7 +7,8 @@ projet de résolution proposé est une trame à compléter (« … »), le règl
 de copropriété peut ajouter ses propres exigences.
 
 Fonds de travaux et assurances : loi, art. 9-1, 14-2-1, 18 I et 21-4, lus le
-2026-12-25.
+2026-12-25. Conventions avec le syndic : loi, art. 18-1 A, et décret, art. 39, lus
+le 2026-12-24 et le 2026-12-26.
 
 - majorité de principe : loi, art. 24 I (voix exprimées) ;
 - majorité de tous les copropriétaires : loi, art. 25 ;
@@ -157,6 +158,18 @@ RESOLUTIONS_TYPES = (
         "Loi du 10 juillet 1965, art. 24 I",
         "L'assemblée générale approuve le contrat proposé par …, d'un montant de … €.",
         "Conditions essentielles du contrat ou de chacun des contrats en concurrence (décret, art. 11 I 3°)",
+    ),
+    ResolutionType(
+        "convention-syndic",
+        "Convention entre la copropriété et le syndic, un proche ou une entreprise liée",
+        # Décret, art. 39 : aucune majorité écrite ; loi, art. 18-1 A II : voix
+        # exprimées, donc la même que l'art. 24 I.
+        Majorite.ARTICLE_24,
+        "Loi du 10 juillet 1965, art. 18-1 A II et 24 I ; décret du 17 mars 1967, art. 39 "
+        "(autorisation spéciale ; le syndic précise la nature des liens)",
+        "L'assemblée générale autorise la convention jointe à la convocation entre le syndicat des "
+        "copropriétaires et …, dont l'objet est … et le prix … €. Lien avec le syndic : ….",
+        "Projet de convention (décret, art. 11 I 5°)",
     ),
     ResolutionType(
         "travaux-entretien",

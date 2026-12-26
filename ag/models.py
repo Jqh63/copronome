@@ -119,7 +119,7 @@ class AssembleeGenerale(models.Model):
             resolution.numero = numero
             par_pk[resolution.pk] = resolution
         for resolution in resolutions:
-            resolution.condition = par_pk.get(resolution.si_rejet_de_id)
+            resolution.condition = par_pk.get(resolution.si_rejet_de_id or resolution.si_adoption_de_id)
         return resolutions
 
 
@@ -151,6 +151,16 @@ class Resolution(models.Model):
         verbose_name="seulement si cette résolution est rejetée",
         help_text="Pour une solution de repli. Vide = toujours soumise au vote",
     )
+    # Suite : même protection, pour la même raison.
+    si_adoption_de = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="suites",
+        verbose_name="seulement si cette résolution est adoptée",
+        help_text="Pour une décision qui n'a de sens qu'avec une autre. Vide = toujours soumise au vote",
+    )
 
     amendee = models.BooleanField(
         "texte modifié en séance",
@@ -178,7 +188,12 @@ class Resolution(models.Model):
             models.CheckConstraint(
                 condition=Q(si_rejet_de__isnull=True) | ~Q(si_rejet_de=F("pk")),
                 name="resolution_repli_autre_resolution",
-            )
+            ),
+            models.CheckConstraint(
+                condition=Q(si_adoption_de__isnull=True)
+                | (~Q(si_adoption_de=F("pk")) & Q(si_rejet_de__isnull=True)),
+                name="resolution_suite_autre_resolution",
+            ),
         ]
 
     def __str__(self):
@@ -198,19 +213,27 @@ class Resolution(models.Model):
         return "…" in self.titre or "…" in self.texte
 
     def clean(self):
-        if self.pk and self.majorite == Majorite.SANS_VOTE and self.replis.exists():
+        if self.pk and self.majorite == Majorite.SANS_VOTE and dependantes(self).exists():
             raise ValidationError(
-                {"majorite": "Une autre résolution sert de repli à celle-ci : elle doit être votée."}
+                {"majorite": "Une autre résolution dépend de celle-ci : elle doit être votée."}
             )
-        visee = self.si_rejet_de
+        if self.si_rejet_de and self.si_adoption_de:
+            raise ValidationError({"si_adoption_de": "Choisissez une seule condition : rejet ou adoption."})
+        champ = "si_adoption_de" if self.si_adoption_de else "si_rejet_de"
+        visee = getattr(self, champ)
         if visee is None:
             return
         if visee.assemblee_id != self.assemblee_id:
-            raise ValidationError({"si_rejet_de": "Cette résolution appartient à une autre assemblée."})
+            raise ValidationError({champ: "Cette résolution appartient à une autre assemblée."})
         if visee.majorite == Majorite.SANS_VOTE:
-            raise ValidationError({"si_rejet_de": "Un point sans vote ne peut pas être rejeté."})
+            raise ValidationError({champ: "Un point sans vote n'est ni adopté ni rejeté."})
         if self.rang is not None and visee.rang >= self.rang:
-            raise ValidationError({"si_rejet_de": "Le repli doit être voté après la résolution visée."})
+            raise ValidationError({champ: "Cette résolution doit être votée après celle dont elle dépend."})
+
+
+def dependantes(resolution):
+    """Résolutions dont la mise au vote dépend du résultat de celle-ci."""
+    return Resolution.objects.filter(Q(si_rejet_de=resolution) | Q(si_adoption_de=resolution))
 
 
 class Votant(models.Model):
@@ -391,7 +414,7 @@ def ajouter(resolution):
 @transaction.atomic
 def deplacer(resolution, sens):
     """Échange la résolution avec sa voisine (`sens` : -1 monte, +1 descend).
-    Refuse de placer un repli avant la résolution qu'il remplace."""
+    Refuse de placer un repli ou une suite avant la résolution visée."""
     verrouiller(resolution.assemblee)
     ordre = list(resolution.assemblee.resolutions.all())
     depart = next(i for i, r in enumerate(ordre) if r.pk == resolution.pk)
@@ -400,8 +423,9 @@ def deplacer(resolution, sens):
         return
     ordre[depart], ordre[arrivee] = ordre[arrivee], ordre[depart]
     positions = {r.pk: i for i, r in enumerate(ordre)}
-    if any(r.si_rejet_de_id and positions[r.si_rejet_de_id] > positions[r.pk] for r in ordre):
-        raise ValidationError("Un repli reste placé après la résolution qu'il remplace.")
+    visees = ((r, r.si_rejet_de_id or r.si_adoption_de_id) for r in ordre)
+    if any(visee and positions[visee] > positions[r.pk] for r, visee in visees):
+        raise ValidationError("Une résolution (repli ou suite) reste placée après celle dont elle dépend.")
     for rang, r in enumerate(ordre, start=1):
         r.rang = rang
     Resolution.objects.bulk_update(ordre, ["rang"])

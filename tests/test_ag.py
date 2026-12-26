@@ -91,7 +91,7 @@ def test_supprimer_la_resolution_visee_est_refuse(ag, president):
     with pytest.raises(ProtectedError):
         syndic.delete()
     page = president.post(reverse("ag:supprimer_resolution", args=[syndic.pk]), follow=True).content.decode()
-    assert "sert de repli" in page
+    assert "dépend de celle-ci (repli ou suite)" in page
     assert ag.resolutions.count() == 2
 
 
@@ -111,8 +111,53 @@ def test_une_resolution_visee_par_un_repli_reste_votee(ag):
     syndic = _resolution(ag, "Syndic")
     _resolution(ag, "Repli", si_rejet_de=syndic)
     syndic.majorite = Majorite.SANS_VOTE
-    with pytest.raises(ValidationError, match="repli"):
+    with pytest.raises(ValidationError, match="dépend"):
         syndic.full_clean()
+
+
+def test_une_suite_suit_les_memes_regles_qu_un_repli(ag, president):
+    syndic = _resolution(ag, "Syndic")
+    suite = _resolution(ag, "Suite", si_adoption_de=syndic)
+    assert ag.ordre_du_jour()[1].condition.numero == 1
+    with pytest.raises(ValidationError, match="après"):
+        deplacer(suite, -1)
+    syndic.majorite = Majorite.SANS_VOTE
+    with pytest.raises(ValidationError, match="dépend"):
+        syndic.full_clean()
+    supprimer = reverse("ag:supprimer_resolution", args=[syndic.pk])
+    assert "dépend de celle-ci" in president.post(supprimer, follow=True).content.decode()
+    assert ag.resolutions.count() == 2
+
+
+def test_une_suite_ne_peut_pas_etre_aussi_un_repli(ag):
+    a, b = _resolution(ag, "A"), _resolution(ag, "B")
+    with pytest.raises(ValidationError, match="une seule condition"):
+        _resolution(ag, "C", si_rejet_de=a, si_adoption_de=b)
+
+
+def test_suite_refusee_sur_une_autre_assemblee_un_point_sans_vote_ou_plus_bas(ag):
+    ailleurs = _resolution(AssembleeGenerale.objects.create(titre="Autre"), "Ailleurs")
+    info = _resolution(ag, "Info", majorite=Majorite.SANS_VOTE)
+    for visee in (ailleurs, info):
+        with pytest.raises(ValidationError):
+            _resolution(ag, "Suite", si_adoption_de=visee)
+    haut, bas = _resolution(ag, "Haut"), _resolution(ag, "Bas")
+    haut.si_adoption_de = bas
+    with pytest.raises(ValidationError, match="après"):
+        haut.full_clean()
+
+
+def test_pages_disent_qu_une_suite_attend_l_adoption(ag, president):
+    syndic = _resolution(ag, "Syndic")
+    _resolution(ag, "Suite", si_adoption_de=syndic)
+    for nom, attendu in (
+        ("detail", "Votée seulement si la résolution n° 1 est adoptée."),
+        ("demande", "seulement si la question n° 1 est adoptée."),
+        ("convocation", "seulement si la question n° 1 est adoptée."),
+        ("formulaire_vote", "seulement si la question n° 1 est adoptée"),
+    ):
+        page = president.get(reverse(f"ag:{nom}", args=[ag.pk])).content.decode()
+        assert attendu in page and "n'est pas adoptée" not in page, nom
 
 
 # Résolutions types
@@ -148,6 +193,7 @@ def test_resolution_type_sourcee_et_valide(ag, type_):
         ("fonds-travaux-superieur", "25"),  # art. 14-2-1 I, dernier alinéa
         ("assurance-rc", "24"),  # art. 18 I
         ("assurance-rc-cs", "24"),  # art. 21-4 et 24 I
+        ("convention-syndic", "24"),  # art. 18-1 A II
     ],
 )
 def test_majorite_des_resolutions_types(code, majorite):

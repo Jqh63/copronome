@@ -49,7 +49,7 @@
     {% if tour.assimiles %}<p>Assimilés à des défaillants, ayant voté pour par correspondance un texte modifié en séance : {% include "ag/noms.html" with votants=tour.assimiles %}.</p>{% endif %}
     {% if tour.sans_reponse %}<p>Formulaire par correspondance sans réponse à cette question, non compté : {% include "ag/noms.html" with votants=tour.sans_reponse %}.</p>{% endif %}
     {% endwith %}{% endfor %}
-    <p><strong>{% if resolution.issue == "adoptee" %}La résolution est adoptée.{% elif resolution.issue == "rejetee" %}La résolution est rejetée.{% elif resolution.issue == "sans_objet" %}Sans objet : la question n° {{ resolution.condition.numero }} n'a pas été rejetée, celle-ci n'a pas été mise au vote.{% elif resolution.issue == "retiree" %}Pas mise au vote : {{ resolution.retrait_motif }}{% elif resolution.issue == "sans_vote" %}Point d'information, sans vote.{% else %}{{ resolution.libelle_issue }}{% endif %}</strong></p>
+    <p><strong>{% if resolution.issue == "adoptee" %}La résolution est adoptée.{% elif resolution.issue == "rejetee" %}La résolution est rejetée.{% elif resolution.issue == "sans_objet" %}Sans objet : la question n° {{ resolution.condition.numero }} n'a pas été {% if resolution.si_adoption_de_id %}adoptée{% else %}rejetée{% endif %}, celle-ci n'a pas été mise au vote.{% elif resolution.issue == "retiree" %}Pas mise au vote : {{ resolution.retrait_motif }}{% elif resolution.issue == "sans_vote" %}Point d'information, sans vote.{% else %}{{ resolution.libelle_issue }}{% endif %}</strong></p>
     {% if resolution.reserves %}<p><strong>Réserves :</strong> {{ resolution.reserves|linebreaksbr }}</p>{% endif %}
   </section>
   {% endfor %}
