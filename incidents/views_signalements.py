@@ -2,7 +2,8 @@
 
 Il signale et voit où en est ce qu'il a signalé. Le journal du conseil
 syndical (commentaires, relances, auteurs) ne sort jamais d'ici : seuls les
-changements de statut et leur date.
+changements de statut et leur date. Des problèmes des autres, il ne voit que
+ceux que le conseil publie : titre public, lieu, statut et date.
 """
 
 import datetime
@@ -13,9 +14,9 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from acces.droits import ECRIRE, LIRE, batiments_visibles, exige, verifier
+from acces.droits import ECRIRE, LIRE, batiments_visibles, exige, filtre_signalements_publies, verifier
 from incidents.forms import SignalementForm
-from incidents.models import Evenement, Incident, journaliser
+from incidents.models import Evenement, Incident, Statut, journaliser
 from incidents.notifications import prevenir_nouveau
 from incidents.views import reponse_photo
 
@@ -26,6 +27,39 @@ TROP = (
     f"Vous avez déjà fait {MAX_PAR_JOUR} signalements en 24 heures. "
     "Pour une urgence, prévenez le syndic par téléphone."
 )
+
+
+# Un problème publié puis réglé reste visible le temps qu'on l'apprenne.
+REGLE_VISIBLE = datetime.timedelta(days=30)
+
+
+def _publies(request, regles=True):
+    """Lignes prêtes à afficher, jamais la fiche : le gabarit ne peut pas en
+    montrer la description, la photo ou l'auteur. Les siens sont déjà plus haut."""
+    incidents = (
+        Incident.objects.filter(filtre_signalements_publies(request.user))
+        .exclude(signale_par=request.user)
+        .exclude(
+            statut__in=[Statut.RESOLU, Statut.CLOS],
+            maj_le__lt=timezone.now() - REGLE_VISIBLE,
+        )
+        .select_related("batiment", "partie_commune")
+    )
+    if not regles:
+        incidents = incidents.exclude(statut__in=[Statut.RESOLU, Statut.CLOS])
+    return [
+        {
+            "titre": i.titre_public,
+            "lieu": " · ".join(
+                [str(i.batiment or "Toute la copropriété")]
+                + ([i.partie_commune.nom] if i.partie_commune else [])
+            ),
+            "date": i.cree_le,
+            "statut": i.statut,
+            "get_statut_display": i.get_statut_display(),
+        }
+        for i in incidents
+    ]
 
 
 def _les_miens(request):
@@ -41,7 +75,11 @@ def _le_mien(request, pk):
 
 @exige(LIRE, "signalements")
 def liste(request):
-    return render(request, "incidents/signalements.html", {"incidents": _les_miens(request)})
+    return render(
+        request,
+        "incidents/signalements.html",
+        {"incidents": _les_miens(request), "publies": _publies(request)},
+    )
 
 
 @exige(LIRE, "signalements")
@@ -79,4 +117,10 @@ def creer(request):
                 messages.success(request, f"Merci, votre signalement « {incident.titre} » est enregistré.")
                 return redirect("signalements:detail", pk=incident.pk)
         form.add_error(None, TROP)
-    return render(request, "incidents/signaler.html", {"form": form}, status=400 if form.errors else 200)
+    return render(
+        request,
+        "incidents/signaler.html",
+        # Réglés exclus : si la panne revient, il faut la signaler de nouveau.
+        {"form": form, "publies": _publies(request, regles=False)},
+        status=400 if form.errors else 200,
+    )

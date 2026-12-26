@@ -56,6 +56,14 @@ class Copropriete(models.Model):
         validators=[UNE_LIGNE],
         help_text="Nom de la personne ou du cabinet, affiché au carnet d'entretien",
     )
+    contact_donnees = models.EmailField(
+        "adresse mail pour les données personnelles",
+        blank=True,
+        default="",
+        db_default="",
+        help_text="À qui demander de voir, corriger ou effacer ses données. "
+        "Affichée sans connexion sur la page « Vos données ».",
+    )
 
     class Meta:
         verbose_name = "copropriété"

@@ -57,9 +57,12 @@ def creer(request):
     modele = request.GET.get("modele")
     if modele and modele not in PAR_CODE:
         raise Http404("Contrôle type inconnu.")
+    # Sans modèle, le type n'est pas encore connu : case cochée, visible au bas du formulaire.
+    initial = PAR_CODE[modele].initial() if modele else {}
+    initial["au_carnet"] = not modele or initial["type"] in Echeance.TYPES_PRECOCHES
     form = EcheanceForm(
         request.POST or None,
-        initial=PAR_CODE[modele].initial() if modele else None,
+        initial=initial,
         batiments_visibles=batiments_visibles(request.user, ECRIRE, "echeances"),
     )
     if request.method == "POST" and form.is_valid():

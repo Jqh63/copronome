@@ -2,10 +2,11 @@ from django.contrib import messages
 from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
-from acces.droits import ECRIRE, LIRE, batiments_visibles, exige, verifier
-from incidents.forms import EvenementForm, IncidentForm
-from incidents.models import Evenement, Incident, journaliser
+from acces.droits import ECRIRE, LIRE, batiments_visibles, exige, peut, verifier
+from incidents.forms import EvenementForm, IncidentForm, PublicationForm
+from incidents.models import Evenement, Incident, journaliser, publier
 from incidents.notifications import prevenir_nouveau
 
 
@@ -26,19 +27,26 @@ def liste(request):
     return render(request, "incidents/liste.html", {"incidents": incidents, "statut": statut})
 
 
-@exige(LIRE, "incidents")
-def detail(request, pk):
-    incident = get_object_or_404(Incident, pk=pk)
-    verifier(request.user, LIRE, "incidents", incident)
+def _fiche(request, incident, form=None, publication=None):
     return render(
         request,
         "incidents/detail.html",
         {
             "incident": incident,
             "evenements": incident.evenements.select_related("auteur"),
-            "form": EvenementForm(),
+            "form": form or EvenementForm(),
+            "publication": publication or PublicationForm(initial={"titre_public": incident.titre_public}),
+            "modifiable": peut(request.user, ECRIRE, "incidents", incident),
         },
+        status=400 if form or publication else 200,
     )
+
+
+@exige(LIRE, "incidents")
+def detail(request, pk):
+    incident = get_object_or_404(Incident, pk=pk)
+    verifier(request.user, LIRE, "incidents", incident)
+    return _fiche(request, incident)
 
 
 @exige(ECRIRE, "incidents")
@@ -94,9 +102,26 @@ def ajouter_evenement(request, pk):
         journaliser(incident, auteur=request.user, **form.cleaned_data)
         messages.success(request, "C'est ajouté au suivi du problème.")
         return redirect("incidents:detail", pk=pk)
-    return render(
-        request,
-        "incidents/detail.html",
-        {"incident": incident, "evenements": incident.evenements.select_related("auteur"), "form": form},
-        status=400,
-    )
+    return _fiche(request, incident, form=form)
+
+
+@exige(ECRIRE, "incidents")
+@require_POST
+def publication(request, pk):
+    """Montre le problème aux copropriétaires sous un titre écrit ici, ou le
+    retire (`retirer`)."""
+    with transaction.atomic():
+        incident = get_object_or_404(Incident.objects.select_for_update(), pk=pk)
+        verifier(request.user, ECRIRE, "incidents", incident)
+        if "retirer" in request.POST:
+            if publier(incident, "", request.user):
+                messages.success(request, "Les copropriétaires ne voient plus ce problème.")
+            return redirect("incidents:detail", pk=pk)
+        form = PublicationForm(request.POST)
+        if form.is_valid():
+            if incident.publiable:
+                if publier(incident, form.cleaned_data["titre_public"], request.user):
+                    messages.success(request, "Les copropriétaires voient maintenant ce problème.")
+                return redirect("incidents:detail", pk=pk)
+            form.add_error(None, "Ce problème touche un lot précis : il ne se montre pas.")
+    return _fiche(request, incident, publication=form)

@@ -30,6 +30,7 @@ class EcheanceForm(forms.ModelForm):
 
     def __init__(self, *args, batiments_visibles=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["au_carnet"].help_text += " Sans effet sur un mandat, une assemblée ou « autre »."
         if batiments_visibles is not None:
             self.fields["batiment"].queryset = self.fields["batiment"].queryset.filter(
                 pk__in=batiments_visibles
@@ -38,6 +39,14 @@ class EcheanceForm(forms.ModelForm):
             self.fields["partie_commune"].queryset = self.fields["partie_commune"].queryset.filter(
                 batiment_id__in=batiments_visibles
             )
+
+    def clean(self):
+        # La case arrive cochée et le type se choisit ensuite : pour un type qui
+        # ne va pas au carnet, elle ne compte pas.
+        donnees = super().clean()
+        if donnees.get("type") not in Echeance.TYPES_CARNET:
+            donnees["au_carnet"] = False
+        return donnees
 
 
 class RealisationForm(forms.Form):

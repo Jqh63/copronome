@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from acces.droits import LIRE, peut, public
 from agenda.views import visibles as rendez_vous_visibles
+from copro.purge import DUREE_ANS
 from copronome.lexique import MOTS
 from copronome.navigation import tuiles_visibles
 from echeances.views import visibles as echeances_visibles
@@ -95,6 +96,13 @@ def aide(request):
     en français courant (revue du 2026-11-27). Remplace les rangées « Mots utiles »
     des pages (retour de Yann du 2026-12-19)."""
     return render(request, "aide.html", {"mots": MOTS})
+
+
+@public
+def donnees_personnelles(request):
+    """Information des personnes (RGPD, art. 13 et 14). Publique : la personne
+    invitée la lit avant de créer son compte."""
+    return render(request, "donnees_personnelles.html", {"duree_ans": DUREE_ANS})
 
 
 @public

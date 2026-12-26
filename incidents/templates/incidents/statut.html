@@ -1,0 +1,1 @@
+{% if incident.statut == "nouveau" %}<span class="badge b-nouveau">★ Nouveau</span>{% elif incident.statut == "transmis" %}<span class="badge b-transmis">➜ Transmis</span>{% elif incident.statut == "en_cours" %}<span class="badge b-transmis">… En cours</span>{% else %}<span class="badge b-resolu">✓ {{ incident.get_statut_display }}</span>{% endif %}

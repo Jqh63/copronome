@@ -78,9 +78,10 @@ DROITS = {
     Role.SYNDIC: {},
     # Copropriétaire : ce que la loi met à la disposition de tous (documents de
     # l'immeuble et carnet d'entretien, loi n° 65-557, art. 18 I), plus ses
-    # propres signalements. Ni les problèmes des autres (ils nomment des
-    # voisins), ni les fiches des personnes, ni l'agenda du conseil. S'y ajoute
-    # la condition de `en_vigueur` : posséder un lot aujourd'hui.
+    # propres signalements. Des problèmes des autres (ils nomment des voisins), il
+    # ne lit que le titre public écrit par le conseil. Ni les fiches des
+    # personnes, ni l'agenda du conseil. S'y ajoute la condition de `en_vigueur` :
+    # posséder un lot aujourd'hui.
     Role.COPROPRIETAIRE: {"documents": {LIRE}, "carnet": {LIRE}, "signalements": {LIRE, ECRIRE}},
 }
 
@@ -214,6 +215,26 @@ def batiments_visibles(utilisateur, action, domaine):
                 return None
             ids.add(affectation.batiment_id)
     return ids
+
+
+def filtre_signalements_publies(utilisateur):
+    """Filtre (Q) des problèmes que le conseil montre à ce copropriétaire : ceux
+    des bâtiments où il possède un lot aujourd'hui et ceux de toute la copropriété
+    (panel du 2026-12-25). Un accès limité à un bâtiment ne s'élargit pas. Le reste
+    de la fiche ne se lit pas : la vue n'en montre que le titre public."""
+    lieux = Q(pk__in=[])
+    for affectation in utilisateur.affectations.all():
+        if affectation.role != Role.COPROPRIETAIRE or not _accorde(affectation, LIRE, "signalements"):
+            continue
+        batiments = set(
+            Detention.objects.actives()
+            .filter(personne_id=affectation.personne_id)
+            .values_list("lot__batiment_id", flat=True)
+        )
+        if affectation.batiment_id is not None:
+            batiments &= {affectation.batiment_id}
+        lieux |= Q(batiment__isnull=True) | Q(batiment_id__in=batiments)
+    return lieux & Q(lot__isnull=True) & ~Q(titre_public="")
 
 
 def filtre_documents(utilisateur):

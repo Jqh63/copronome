@@ -3,6 +3,7 @@
 import datetime
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -10,6 +11,7 @@ from acces.models import Role
 from audit.models import Action, JournalAudit
 from copro.models import Batiment, Copropriete
 from echeances.carnet import chapitres
+from echeances.controles_types import PAR_CODE
 from echeances.models import Echeance, realiser
 from tests.test_acces import _compte
 
@@ -129,7 +131,12 @@ def test_type_hors_carnet_refuse(client, cs, type):
         "rappel_jours": 30,
         "au_carnet": "on",
     }
-    assert client.post(reverse("echeances:creer"), donnees).status_code == 400
+    # Case cochée d'avance : l'échéance se crée, hors du carnet et sans trace.
+    assert client.post(reverse("echeances:creer"), donnees).status_code == 302
+    assert not Echeance.objects.get(titre="x").au_carnet
+    assert not JournalAudit.objects.filter(action=Action.CARNET_MODIFIE).exists()
+    with pytest.raises(ValidationError):
+        Echeance(titre="y", type=type, prochaine_le=JOUR, au_carnet=True).full_clean()
     assert "Inscrire au carnet" not in client.get(reverse("echeances:detail", args=[e.pk])).content.decode()
 
 
@@ -144,6 +151,19 @@ def test_inscription_des_la_creation_au_journal(client, cs):
     assert client.post(reverse("echeances:creer"), donnees).status_code == 302
     assert Echeance.objects.get().au_carnet
     assert JournalAudit.objects.filter(action=Action.CARNET_MODIFIE).count() == 1
+
+
+def test_case_cochee_d_avance_mais_decochable(client, cs):
+    def cochee(suite=""):
+        return client.get(reverse("echeances:creer") + suite).context["form"]["au_carnet"].value()
+
+    assert cochee() is True
+    for code, modele in PAR_CODE.items():
+        attendu = modele.initial()["type"] in (Type.ASSURANCE, Type.CONTRAT, Type.TRAVAUX)
+        assert cochee(f"?modele={code}") is attendu, code
+    donnees = {"titre": "Bail", "type": Type.CONTRAT, "prochaine_le": "2027-01-01", "rappel_jours": 30}
+    assert client.post(reverse("echeances:creer"), donnees).status_code == 302
+    assert not Echeance.objects.get().au_carnet
 
 
 def test_inscription_refusee_sans_droit(client):
