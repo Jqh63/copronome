@@ -39,6 +39,7 @@ def _flux(client, jeton):
 ATTENDU = {
     Role.ADMIN: (200, 403),
     Role.PRESIDENT: (200, 302),
+    Role.AGENT: (200, 302),
     Role.MEMBRE_CS: (200, 302),
     Role.CONTROLEUR: (403, 403),
     Role.SYNDIC_NON_PRO: (200, 302),

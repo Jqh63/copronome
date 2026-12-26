@@ -284,6 +284,7 @@ def test_demande_au_nom_du_cs_ou_de_coproprietaires(ag, president):
 ATTENDU = {  # (lecture, écriture)
     Role.ADMIN: (200, 403),
     Role.PRESIDENT: (200, 302),
+    Role.AGENT: (200, 302),
     Role.MEMBRE_CS: (200, 302),
     Role.CONTROLEUR: (200, 403),
     Role.SYNDIC_NON_PRO: (200, 302),

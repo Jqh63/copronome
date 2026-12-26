@@ -24,6 +24,7 @@ class Role(models.TextChoices):
     SYNDIC_NON_PRO = "syndic_non_pro", "Syndic non professionnel"
     SYNDIC = "syndic", "Syndic professionnel"
     COPROPRIETAIRE = "coproprietaire", "Copropriétaire"
+    AGENT = "agent", "Agent (intelligence artificielle)"
 
 
 # Rôles qui écrivent ou voient tout : second facteur obligatoire (ADR, § 5).
@@ -34,6 +35,7 @@ ROLES_MFA_OBLIGATOIRE = {
     Role.CONTROLEUR,
     Role.SYNDIC_NON_PRO,
     Role.SYNDIC,
+    Role.AGENT,  # sans mot de passe, il ne se connecte pas ; filet si cela changeait
 }
 
 

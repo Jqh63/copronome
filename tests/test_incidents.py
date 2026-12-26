@@ -68,6 +68,7 @@ def test_changement_de_statut_sans_statut_refuse(incident_b):
 ATTENDU = {  # (lire la liste, créer)
     Role.ADMIN: (200, 403),
     Role.PRESIDENT: (200, 200),
+    Role.AGENT: (200, 200),
     Role.MEMBRE_CS: (200, 200),
     Role.CONTROLEUR: (403, 403),
     Role.SYNDIC_NON_PRO: (200, 200),
@@ -168,4 +169,4 @@ def test_lecture_des_incidents_reservee_a_la_gestion_tant_que_les_auteurs_s_affi
     from acces.droits import DROITS, LIRE
 
     lecteurs = {role for role, domaines in DROITS.items() if LIRE in domaines.get("incidents", ())}
-    assert lecteurs <= {Role.ADMIN, Role.PRESIDENT, Role.MEMBRE_CS, Role.SYNDIC_NON_PRO}
+    assert lecteurs <= {Role.ADMIN, Role.PRESIDENT, Role.MEMBRE_CS, Role.SYNDIC_NON_PRO, Role.AGENT}

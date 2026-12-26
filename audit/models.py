@@ -51,6 +51,8 @@ class Action(models.TextChoices):
     AG_ENVOIS_NOTES = "ag_envois_notes", "Envois d'AG notés"
     AG_ENVOI_MODIFIE = "ag_envoi_modifie", "Envoi d'AG modifié"
     AG_ENVOI_EFFACE = "ag_envoi_efface", "Envoi d'AG effacé"
+    AGENT_GESTE = "agent_geste", "Geste de l'agent"
+    GESTE_ANNULE = "geste_annule", "Geste annulé"
 
 
 class JournalAuditQuerySet(models.QuerySet):
