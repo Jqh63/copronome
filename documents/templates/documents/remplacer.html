@@ -4,6 +4,11 @@
 {% block contenu %}
 <h1>Remplacer « {{ document.titre }} »</h1>
 <p class="explication">La nouvelle version garde le titre, la catégorie, la visibilité et le lieu. L'ancienne reste téléchargeable depuis la nouvelle.</p>
-<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button type="submit">Remplacer</button></form>
-<p><a class="bouton second" href="{% url 'documents:liste' %}">Annuler</a></p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% include "incidents/champ.html" with champ=form.fichier %}
+  {% include "incidents/champ.html" with champ=form.date_document %}
+  {% include "incidents/champ.html" with champ=form.valide_jusquau %}
+  <div class="actions"><button type="submit">Remplacer</button><a class="bouton second" href="{% url 'documents:liste' %}">Annuler</a></div>
+</form>
 {% endblock %}

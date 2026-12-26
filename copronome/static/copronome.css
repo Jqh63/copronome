@@ -176,6 +176,20 @@ td .bouton { margin: 0 0.5rem 0.5rem 0; }
 .b-resolu { background: var(--succes-fond); color: var(--succes); }
 .suivi li { margin-bottom: 0.75rem; }
 
+/* Listes en fiches (documents) : le titre télécharge, le reste se déplie */
+.fiches { display: grid; gap: 0.75rem; padding: 0; list-style: none; }
+.fiche { padding: 0.5rem 1.25rem 0; background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); overflow-wrap: anywhere; }
+.fiche-titre { display: flex; align-items: center; min-height: 44px; font-size: 1.1rem; font-weight: 700; }
+.fiche .meta { display: block; }
+.fiche details.plus { margin: 0; }
+.fiche .actions { margin-bottom: 1.25rem; }
+.fiche .plus > summary::before, .depot .plus > summary::before { content: "▸"; margin-right: 0.5rem; }
+.fiche .plus[open] > summary::before, .depot .plus[open] > summary::before { content: "▾"; }
+input[type="file"]::file-selector-button { margin-right: 0.75rem; padding: 0.35rem 0.75rem; border: 2px solid var(--prim); border-radius: 8px; background: var(--prim-clair); color: var(--prim); font: inherit; font-weight: 600; cursor: pointer; }
+.filtre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 1.25rem; }
+.filtre label { width: 100%; margin: 0; }
+.filtre select { flex: 1 1 12rem; }
+
 /* Pages de compte d'allauth (connexion, second facteur) : habillage de base.html,
    colonne plus étroite, titre remonté au-dessus de l'explication. */
 .compte-page { display: flex; flex-direction: column; max-width: 40rem; }

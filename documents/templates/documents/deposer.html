@@ -3,6 +3,21 @@
 {% block retour %}<a class="retour" href="{% url 'documents:liste' %}">← Retour aux documents</a>{% endblock %}
 {% block contenu %}
 <h1>Déposer un document</h1>
-<p class="explication">Formats acceptés : PDF, PNG, JPEG, Word, Excel, OpenDocument. Le fichier sera téléchargé, jamais affiché dans la page.</p>
-<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button type="submit">Déposer</button></form>
+<p class="explication">Choisissez le fichier, donnez-lui un titre clair, puis dites qui peut le lire.</p>
+<form method="post" class="depot" enctype="multipart/form-data">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% if form.errors %}<p class="avertissement">Rien n'a été déposé : corrigez les points signalés, puis choisissez à nouveau le fichier.</p>{% endif %}
+  {% include "incidents/champ.html" with champ=form.fichier %}
+  {% include "incidents/champ.html" with champ=form.titre %}
+  {% include "incidents/champ.html" with champ=form.categorie %}
+  {% include "incidents/champ.html" with champ=form.visibilite %}
+  {% if form.batiment_en_tete %}{% include "incidents/champ.html" with champ=form.batiment %}{% endif %}
+  {% include "incidents/champ.html" with champ=form.date_document %}
+  <details class="plus"{% if form.valide_jusquau.errors or form.batiment.errors and not form.batiment_en_tete %} open{% endif %}>
+    <summary>Plus de précisions (facultatif)</summary>
+    {% if not form.batiment_en_tete %}{% include "incidents/champ.html" with champ=form.batiment %}{% endif %}
+    {% include "incidents/champ.html" with champ=form.valide_jusquau %}
+  </details>
+  <div class="actions"><button type="submit">Déposer le document</button><a class="bouton second" href="{% url 'documents:liste' %}">Annuler</a></div>
+</form>
 {% endblock %}

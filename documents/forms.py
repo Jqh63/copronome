@@ -8,7 +8,7 @@ from django.template.defaultfilters import filesizeformat
 from acces.droits import visibilite_permise
 from documents.metadonnees import sans_metadonnees
 from documents.models import Document, Visibilite, empreinte_sha256, volume_occupe
-from documents.validation import detecter_type
+from documents.validation import TYPES, detecter_type
 
 
 def valider_fichier(fichier):
@@ -32,13 +32,18 @@ def renseigner_fichier(document, fichier, type_mime):
     document.fichier = fichier  # renommé par upload_to (nom aléatoire)
 
 
+FORMATS = "PDF, photo (JPEG, PNG), Word, Excel ou OpenDocument."
+# Filtre du sélecteur de fichiers, pour le confort : le type se vérifie sur le contenu.
+CHOIX_FICHIER = forms.FileInput(attrs={"accept": ",".join([*TYPES, *TYPES.values(), ".jpeg"])})
+
+
 RESERVE_AU_CONSEIL = (
     "Cette catégorie nomme des personnes : un décret (n° 2019-502, art. 3) la réserve au conseil syndical."
 )
 
 
 class DocumentForm(forms.ModelForm):
-    fichier = forms.FileField(label="Fichier")
+    fichier = forms.FileField(label="Fichier", help_text=FORMATS, widget=CHOIX_FICHIER)
 
     class Meta:
         model = Document
@@ -50,13 +55,26 @@ class DocumentForm(forms.ModelForm):
             "date_document": "Date du document",
             "valide_jusquau": "Valable jusqu'au",
         }
+        help_texts = {
+            "titre": "Par exemple : « Contrat de l'ascenseur 2026 ».",
+            "visibilite": "Vous pourrez le changer plus tard.",
+            "batiment": "Seulement si le document ne concerne pas toute la copropriété.",
+            "date_document": "Facultatif : la date écrite sur le document.",
+            "valide_jusquau": "Fin du contrat ou de l'assurance, réception des travaux.",
+        }
         widgets = {
+            "visibilite": forms.RadioSelect,
             "date_document": forms.DateInput(attrs={"type": "date"}),
             "valide_jusquau": forms.DateInput(attrs={"type": "date"}),
         }
 
     def __init__(self, *args, batiments_visibles=None, visibilites=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["categorie"].choices = [
+            ("", "Choisir une catégorie"),
+            *(c for c in self.fields["categorie"].choices if c[0]),
+        ]
+        self.fields["batiment"].empty_label = "Toute la copropriété"
         if visibilites is not None:
             champ = self.fields["visibilite"]
             champ.choices = [(v, libelle) for v, libelle in champ.choices if v in visibilites]
@@ -66,6 +84,14 @@ class DocumentForm(forms.ModelForm):
                 pk__in=batiments_visibles
             )
             self.fields["batiment"].required = True
+            self.fields["batiment"].empty_label = "Choisir un bâtiment"
+            self.fields["batiment"].help_text = ""
+
+    @property
+    def batiment_en_tete(self):
+        """Bâtiment obligatoire (membre limité) : jamais dans un bloc replié, où
+        la validation du navigateur ne le montrerait pas."""
+        return self.fields["batiment"].required
 
     def clean(self):
         donnees = super().clean()
@@ -90,18 +116,18 @@ class RemplacementForm(forms.Form):
     """Nouvelle version d'un document : titre, catégorie, visibilité et
     bâtiment sont repris de l'ancienne (le périmètre ne change pas en route)."""
 
-    fichier = forms.FileField(label="Nouveau fichier")
+    fichier = forms.FileField(label="Nouveau fichier", help_text=FORMATS, widget=CHOIX_FICHIER)
     date_document = forms.DateField(
         label="Date du document",
         required=False,
         widget=forms.DateInput(attrs={"type": "date"}),
-        help_text="Date portée par le document",
+        help_text="Facultatif : vide, la date de l'ancienne version est reprise.",
     )
     valide_jusquau = forms.DateField(
         label="Valable jusqu'au",
         required=False,
         widget=forms.DateInput(attrs={"type": "date"}),
-        help_text="Fin de validité ou d'effet, si elle change",
+        help_text="Seulement si elle change (fin du contrat, réception des travaux).",
     )
 
     def clean_fichier(self):
