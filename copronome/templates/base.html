@@ -55,7 +55,7 @@
     {% endif %}
     {% block contenu %}{% endblock %}
   </main>
-  <footer class="pied"><a href="{% url 'aide' %}">Aide et mots de la copropriété</a></footer>
+  <footer class="pied"><a href="{% url 'aide' %}">Aide et mots de la copropriété</a> <a href="{% url 'donnees_personnelles' %}">Vos données</a></footer>
   {% block scripts %}{% endblock %}
 </body>
 </html>

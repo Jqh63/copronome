@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titre %}Vos données — {{ nom_instance }}{% endblock %}
+{# Sources lues le 2026-12-26 : cnil.fr, « La gestion des données personnelles au sein d'une copropriété » (18/11/2022) et « Conformité RGPD : comment informer les personnes » (contenu attendu, art. 13 et 14). La CNIL répartit les responsabilités au cas par cas ; ici, le syndicat représenté par le syndic (ADR domaine et instances). #}
+{% block contenu %}
+<h1>Vos données personnelles</h1>
+<p class="explication">Ce que cette application garde sur vous, pourquoi, qui le voit, combien de temps, et comment exercer vos droits.</p>
+
+<h2>Qui en est responsable</h2>
+<p>Le syndicat des copropriétaires, représenté par le syndic en exercice{% if user.is_authenticated and copropriete.syndic %} ({{ copropriete.syndic }}){% endif %}. Le conseil syndical se sert de l'application pour suivre la vie de l'immeuble.</p>
+
+<h2>Ce qui est gardé, et pourquoi</h2>
+<ul>
+  <li><strong>Votre fiche de propriétaire ou d'occupant</strong> : nom, coordonnées, lots, dates. Elle sert à tenir la liste des copropriétaires et à convoquer les assemblées, ce que la loi impose au syndic. Elle vient de vous, du syndic ou du conseil syndical.</li>
+  <li><strong>Votre compte</strong> : adresse mail, mot de passe (gardé sous une forme illisible), second facteur, accès donnés. Il sert à vous reconnaître. Sans adresse mail, pas de compte ; il reste facultatif, et vos droits de copropriétaire n'en dépendent pas.</li>
+  <li><strong>Vos signalements</strong> : texte, lieu, date, photo si vous en joignez une (sa date et son lieu de prise de vue sont retirés). Ils servent à entretenir l'immeuble, dans l'intérêt de tous.</li>
+  <li><strong>Les documents et les assemblées</strong> : procès-verbaux, feuilles de présence et votes peuvent vous nommer. La loi impose de les tenir.</li>
+  <li><strong>Le journal des actions</strong> : connexions et changements faits avec votre compte. Il sert à la sécurité et à savoir qui a changé quoi. Le serveur note aussi l'adresse IP des visites.</li>
+</ul>
+<p>Aucune publicité, aucune revente, aucune décision automatique.</p>
+
+<h2>Qui les voit</h2>
+<ul>
+  <li>Le président du conseil syndical et le syndic s'il se sert de l'application : tout ce qu'il faut pour gérer. Les autres membres du conseil : les signalements, les documents, les fiches.</li>
+  <li>Les autres copropriétaires : jamais votre fiche ni votre nom sur un signalement. Le conseil peut leur montrer un problème sous un titre qu'il écrit, avec le lieu, la date et l'avancement. Les procès-verbaux ouverts à tous peuvent vous nommer.</li>
+  <li>La personne qui administre l'application, l'hébergeur du site et le service qui envoie les mails, seulement pour la faire fonctionner et la sauvegarder.</li>
+</ul>
+
+<h2>Combien de temps</h2>
+<ul>
+  <li>Fiche, et compte s'il ne sert qu'à votre accès de copropriétaire : effacés {{ duree_ans }} ans après la fin de votre dernier lien avec un lot (délai pour agir en justice sur les charges). L'accès, lui, se ferme dès la vente du dernier lot.</li>
+  <li>Signalements et leur suivi, journal des actions, documents et assemblées : gardés avec l'histoire de l'immeuble, sans durée fixée à ce jour.</li>
+</ul>
+
+<h2>Vos droits</h2>
+<p>Vous pouvez demander à voir vos données, à les corriger, à les effacer ou à en limiter l'usage, et vous opposer à celles qui ne sont pas imposées par la loi. {% if copropriete.contact_donnees %}Écrivez à <a href="mailto:{{ copropriete.contact_donnees }}">{{ copropriete.contact_donnees }}</a>.{% else %}Adressez-vous au syndic ou au président du conseil syndical.{% endif %}</p>
+<p>Sans réponse satisfaisante, vous pouvez saisir la CNIL : <a href="https://www.cnil.fr/fr/plaintes" rel="noreferrer">cnil.fr/fr/plaintes</a>.</p>
+{% endblock %}

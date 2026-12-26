@@ -16,6 +16,7 @@ urlpatterns = [
     path("sante/", views.sante, name="sante"),
     path("envoi-autorise/", views.envoi_autorise, name="envoi_autorise"),
     path("aide/", views.aide, name="aide"),
+    path("donnees-personnelles/", views.donnees_personnelles, name="donnees_personnelles"),
     # Ancienne adresse du lexique (liens déjà envoyés) : l'ancre suit la redirection.
     path("mots/", RedirectView.as_view(pattern_name="aide"), name="mots"),
     path("lots/", copro_views.liste_lots, name="lots"),

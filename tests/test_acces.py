@@ -60,6 +60,7 @@ def test_les_vues_publiques_sont_celles_attendues():
         "",
         "agenda/ical/<str:jeton>/",
         "aide/",
+        "donnees-personnelles/",
         "envoi-autorise/",
         "invitation/<str:jeton>/",
         "sante/",
