@@ -5,16 +5,16 @@
 <p class="explication">Qui a fait quoi, et quand. Le journal ne se modifie pas et ne s'efface pas.</p>
 <form method="get">{{ form.as_p }}<button type="submit">Filtrer</button></form>
 <p><a class="bouton second" href="{% url 'audit:exporter' %}{% if parametres %}?{{ parametres }}{% endif %}">Exporter en CSV</a> (l'export est lui-même noté au journal)</p>
-<table>
+<table class="empilable fiches-mobile">
   <thead><tr><th>Date</th><th>Qui</th><th>Action</th><th>Objet</th><th>Détail</th></tr></thead>
   <tbody>
   {% for entree in page %}
     <tr>
       <td>{{ entree.cree_le|date:"d/m/Y H:i:s" }}</td>
-      <td>{{ entree.acteur_nom|default:"—" }}</td>
-      <td>{{ entree.get_action_display }}</td>
-      <td>{{ entree.objet_libelle }}</td>
-      <td>{% for cle, valeur in entree.detail.items %}{{ cle }} : {{ valeur }}{% if not forloop.last %} · {% endif %}{% endfor %}</td>
+      <td data-titre="Qui">{{ entree.acteur_nom|default:"—" }}</td>
+      <td data-titre="Action">{{ entree.get_action_display }}</td>
+      <td data-titre="Objet">{{ entree.objet_libelle }}</td>
+      <td data-titre="Détail">{% for cle, valeur in entree.detail.items %}{{ cle }} : {{ valeur }}{% if not forloop.last %} · {% endif %}{% endfor %}</td>
     </tr>
   {% empty %}
     <tr><td colspan="5">Aucune entrée.</td></tr>

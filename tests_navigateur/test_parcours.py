@@ -149,3 +149,17 @@ def test_invitation_passkey_puis_connexion_par_cle(page):
     connexions = JournalAudit.objects.filter(action=Action.CONNEXION).count()
     assert connexions >= 2, "création du compte puis connexion par clé"
     assert JournalAudit.objects.filter(action=Action.SECOND_FACTEUR_AJOUTE).exists()
+
+
+def test_telephone_compte_et_menu_replies_puis_ouverts(page):
+    """À 320 px : une ligne d'en-tête, la déconnexion reste à un geste."""
+    _accepter_invitation(page)
+    page.set_viewport_size({"width": 320, "height": 700})
+    deconnexion = page.get_by_role("button", name="Se déconnecter")
+    assert not deconnexion.is_visible()
+    page.locator(".menu-mobile summary").click()
+    assert deconnexion.is_visible()
+    assert page.locator(".menu-mobile").get_by_role("link", name="Accueil").is_visible()
+    deconnexion.click()
+    page.wait_for_load_state()
+    assert page.get_by_role("link", name="Se connecter").is_visible()

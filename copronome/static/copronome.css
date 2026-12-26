@@ -40,7 +40,7 @@ a:hover { color: var(--prim-fonce); text-decoration-thickness: 2px; }
 .evitement:focus { left: 1rem; top: 1rem; z-index: 10; padding: 0.75rem 1rem; background: var(--carte); }
 
 /* En-tête */
-.entete { background: var(--carte); border-bottom: 1px solid var(--bord); }
+.entete { position: relative; background: var(--carte); border-bottom: 1px solid var(--bord); }
 .entete .dedans {
   max-width: 64rem; margin: 0 auto; padding: 0.75rem 1rem;
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem;
@@ -243,18 +243,24 @@ form + form { margin-top: 0.75rem; }
 @media (max-width: 40rem) {
   html { font-size: 106.25%; } /* 17 px */
   h1 { font-size: 1.5rem; }
-  .compte { margin-left: 0; width: 100%; justify-content: space-between; }
+  /* Une seule ligne : nom et bouton Menu ; compte et déconnexion s'affichent menu ouvert. */
+  .entete { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+  .entete .dedans { display: contents; }
+  .marque { padding: 0.6rem 0 0.6rem 1rem; font-size: 1.05rem; line-height: 1.3; }
+  .compte { grid-column: 1 / -1; grid-row: 2; margin: 0; padding: 0 1rem 0.75rem; justify-content: space-between; }
+  .entete:has(.menu-mobile:not([open])) .compte { display: none; }
   .compte a:not(.bouton) { overflow-wrap: anywhere; }
   .nav { display: none; }
-  .menu-mobile { display: block; max-width: 64rem; margin: 0 auto; padding: 0 1rem 0.75rem; }
+  .menu-mobile { display: block; grid-column: 2; grid-row: 1; padding: 0.6rem 1rem; }
+  .menu-mobile nav { position: absolute; z-index: 5; top: 100%; left: 0; right: 0; padding: 0.5rem 1rem 1rem; background: var(--carte); border-block: 1px solid var(--bord); }
   .menu-mobile summary {
-    display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 48px;
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 48px; padding: 0 0.9rem;
     border: 2px solid var(--prim); border-radius: 10px; color: var(--prim); font-weight: 600; cursor: pointer; list-style: none;
   }
   .menu-mobile summary::-webkit-details-marker { display: none; }
   .menu-mobile summary::before { content: "☰"; }
   .menu-mobile[open] summary::before { content: "✕"; }
-  .menu-mobile ul { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 0.25rem; }
+  .menu-mobile ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.25rem; }
   .menu-mobile a { display: flex; align-items: center; min-height: 48px; padding: 0 1rem; border-radius: 8px; background: var(--fond); color: var(--texte); text-decoration: none; }
   .menu-mobile a[aria-current="page"] { background: var(--prim-clair); color: var(--prim); font-weight: 700; }
   main button, main input[type="submit"], .titre-ligne .bouton { width: 100%; }
@@ -262,7 +268,6 @@ form + form { margin-top: 0.75rem; }
   /* Au doigt, sur 320 px : boîtes et boutons empilés pas collés (Yann, 2026-12-20). */
   .tuiles, .cartes, .actions { gap: 1.25rem; }
   .compte { row-gap: 1rem; }
-  .menu-mobile { padding-top: 0.25rem; }
 }
 
 /* Impression : contenu seul, noir sur blanc */
@@ -301,6 +306,11 @@ form + form { margin-top: 0.75rem; }
   .empilable tr { padding: 0.5rem 0; border-bottom: 1px solid var(--bord); }
   .empilable tr:last-child { border-bottom: 0; }
   .empilable td { padding: 0.15rem 1rem; border: 0; overflow-wrap: anywhere; }
+  .fiches-mobile { background: none; border: 0; overflow: visible; }
+  .fiches-mobile tr { margin-bottom: 0.9rem; padding: 0.75rem 0; background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); }
+  .fiches-mobile tr:last-child { border-bottom: 1px solid var(--bord); }
+  .fiches-mobile td:first-child { font-weight: 700; }
+  .fiches-mobile td:empty { display: none; }
   .empilable td[data-titre]::before { content: attr(data-titre) " : "; font-weight: 600; }
 }
 @media print {

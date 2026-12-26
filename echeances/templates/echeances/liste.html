@@ -4,16 +4,16 @@
 <div class="titre-ligne"><h1>Échéances{% if closes %} closes{% endif %}</h1><a class="bouton" href="{% url 'echeances:creer' %}">+ Nouvelle échéance</a></div>
 <p class="explication">Les dates à ne pas manquer : contrôles obligatoires, fins de contrat, assurance, assemblée générale. Un mail de rappel part quelques jours avant chaque date.</p>
 <p>{% if closes %}<a class="bouton second" href="{% url 'echeances:liste' %}">Voir les échéances en cours</a>{% else %}<a class="bouton second" href="{% url 'echeances:liste' %}?closes=1">Voir les échéances closes</a>{% endif %}</p>
-<table>
+<table class="empilable fiches-mobile">
   <thead><tr><th>Échéance</th><th>Type</th><th>Lieu</th><th>Date</th><th>Périodicité</th></tr></thead>
   <tbody>
   {% for echeance in echeances %}
     <tr>
       <td><a href="{% url 'echeances:detail' echeance.pk %}">{{ echeance.titre }}</a></td>
-      <td>{{ echeance.get_type_display }}</td>
-      <td>{{ echeance.batiment|default:"Toute la copropriété" }}{% if echeance.partie_commune %} · {{ echeance.partie_commune.nom }}{% endif %}</td>
-      <td>{{ echeance.prochaine_le|date:"d/m/Y" }}{% if echeance.active and echeance.prochaine_le < aujourdhui %} <strong>en retard</strong>{% endif %}</td>
-      <td>{% if echeance.periodicite_mois %}tous les {{ echeance.periodicite_mois }} mois{% else %}ponctuelle{% endif %}</td>
+      <td data-titre="Type">{{ echeance.get_type_display }}</td>
+      <td data-titre="Lieu">{{ echeance.batiment|default:"Toute la copropriété" }}{% if echeance.partie_commune %} · {{ echeance.partie_commune.nom }}{% endif %}</td>
+      <td data-titre="Date">{{ echeance.prochaine_le|date:"d/m/Y" }}{% if echeance.active and echeance.prochaine_le < aujourdhui %} <strong>en retard</strong>{% endif %}</td>
+      <td data-titre="Périodicité">{% if echeance.periodicite_mois %}tous les {{ echeance.periodicite_mois }} mois{% else %}ponctuelle{% endif %}</td>
     </tr>
   {% empty %}
     <tr><td colspan="5">Aucune échéance.</td></tr>

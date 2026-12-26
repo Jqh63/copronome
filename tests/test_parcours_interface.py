@@ -111,3 +111,17 @@ def test_rendez_vous_confirme(president):
         reverse("agenda:creer"), {"titre": "Visite chaudière", "debut": "2027-01-10T09:00"}, follow=True
     )
     assert _messages(reponse) == ["Rendez-vous « Visite chaudière » enregistré."]
+
+
+@pytest.mark.parametrize(
+    "url", ["lots", "proprietaires:liste", "echeances:liste", "agenda:liste", "eau:liste"]
+)
+def test_tableau_en_fiches_chaque_valeur_garde_son_titre(president, url):
+    """Au téléphone l'en-tête du tableau disparaît : le titre de colonne doit
+    être porté par chaque cellule."""
+    page = president.get(reverse(url)).content.decode()
+    tableau = re.search(r'<table class="empilable fiches-mobile">(.*?)</table>', page, re.DOTALL).group(1)
+    titres = [re.sub(r"<[^>]+>", "", t).strip() for t in re.findall(r"<th>(.*?)</th>", tableau, re.DOTALL)]
+    lignes = [bloc for bloc in tableau.split("<tr>")[2:] if "colspan" not in bloc]
+    for ligne in lignes:
+        assert re.findall(r'data-titre="([^"]+)"', ligne) == [t for t in titres[1:] if t]
