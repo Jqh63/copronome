@@ -24,6 +24,7 @@ ENTREES = (
     ("Eau", "eau:liste"),
     ("Membres", "membres:liste"),
     ("Copropriété", "identite"),
+    ("Historique", "historique:liste"),
     ("Journal", "audit:journal"),
 )
 
@@ -37,6 +38,7 @@ GROUPES = {
     "eau:liste": "Immeuble",
     "membres:liste": "Gestion",
     "identite": "Gestion",
+    "historique:liste": "Gestion",
     "audit:journal": "Gestion",
 }
 
@@ -58,6 +60,7 @@ TUILES = {
     "lots": ("Lots et tantièmes", "Appartements, caves, parkings", "⌂"),
     "proprietaires:liste": ("Propriétaires", "Qui possède quoi, vente d'un lot", "☺"),
     "audit:journal": ("Journal des actions", "Qui a fait quoi, et quand", "☰"),
+    "historique:liste": ("Historique", "Ce qui a changé, et revenir en arrière", "↶"),
     "membres:liste": ("Membres et accès", "Inviter quelqu'un, retirer un accès", "＋"),
     "identite": ("Fiche de la copropriété", "Nom, adresse, immatriculation", "ⓘ"),
 }

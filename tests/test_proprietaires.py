@@ -83,6 +83,7 @@ def test_qui_lit_et_qui_modifie(client, lots, role):
     fiche = _personne("Dupont")
     attendu = {
         Role.PRESIDENT: (200, 200),
+        Role.AGENT: (200, 200),
         Role.SYNDIC_NON_PRO: (200, 200),
         Role.ADMIN: (200, 403),
         Role.MEMBRE_CS: (200, 403),

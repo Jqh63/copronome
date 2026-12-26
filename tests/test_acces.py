@@ -29,6 +29,7 @@ MODULES_APP = (
     "eau.",
     "ag.",
     "audit.",
+    "historique.",
 )
 
 
@@ -85,6 +86,7 @@ def demo():
 ATTENDU_LOTS = {
     Role.ADMIN: 200,
     Role.PRESIDENT: 200,
+    Role.AGENT: 200,
     Role.MEMBRE_CS: 200,
     Role.SYNDIC_NON_PRO: 200,
     Role.CONTROLEUR: 403,

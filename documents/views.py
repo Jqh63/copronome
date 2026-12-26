@@ -8,6 +8,7 @@ from acces.droits import (
     ECRIRE,
     LIRE,
     batiments_visibles,
+    est_agent,
     exige,
     filtre_documents,
     peut,
@@ -212,7 +213,7 @@ def retirer(request, pk):
             document = _verrouiller(request, document)
             if not document.est_courant:
                 return HttpResponseGone("Ce document a déjà été remplacé ou retiré.")
-            refus = _refus_conservation(document, raison, timezone.now())
+            refus = _refus_conservation(document, raison, timezone.now(), request.user)
             if refus:
                 form.add_error("raison", refus)
                 return _page_retrait(request, form, document, status=409)
@@ -235,8 +236,11 @@ def retirer(request, pk):
                     motif=motif,
                     raison=raison,
                 )
-                # Effacement après validation : un retrait annulé garde son fichier.
-                transaction.on_commit(lambda nom=fichier: stockage.delete(nom))
+                # Effacement imposé : tout de suite (après validation : un retrait en
+                # échec garde son fichier). Sinon le fichier attend, pour que le retrait
+                # s'annule (historique.annulation.purger).
+                if raison == RaisonRetrait.EFFACEMENT:
+                    transaction.on_commit(lambda nom=fichier: stockage.delete(nom))
         messages.success(request, f"Document « {document.titre} » retiré.")
         return redirect("documents:liste")
     return _page_retrait(request, form, document, status=400 if form.errors else 200)
@@ -256,10 +260,11 @@ def _page_retrait(request, form, document, status):
     )
 
 
-def _refus_conservation(document, raison, maintenant):
+def _refus_conservation(document, raison, maintenant, utilisateur):
     """Seul décideur du blocage (conservation.py porte les durées)."""
     if raison == RaisonRetrait.EFFACEMENT:
-        return None
+        # Seul geste qui ne se défait pas : une personne le fait.
+        return "L'effacement définitif est réservé à une personne." if est_agent(utilisateur) else None
     if raison == RaisonRetrait.ERREUR:
         if not erreur_encore_possible(document, maintenant):
             return "Le délai de 48 h pour une erreur de dépôt est passé."

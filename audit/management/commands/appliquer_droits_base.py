@@ -21,7 +21,8 @@ from django.db import connection, transaction
 from psycopg import sql
 
 JOURNAUX = ["audit_journalaudit", "incidents_evenement", "echeances_realisation", "eau_releve"]
-LECTURE_SEULE = ["django_migrations"]
+# historique_ligne : écrite par les triggers, sous le propriétaire (historique/base.sql).
+LECTURE_SEULE = ["django_migrations", "historique_ligne"]
 
 
 class Command(BaseCommand):
@@ -53,6 +54,8 @@ class Command(BaseCommand):
             # Cluster partagé entre instances (ADR domaine et instances, § 2) :
             # seuls le propriétaire et le rôle de l'app se connectent à la base.
             executer(sql.SQL("REVOKE CONNECT ON DATABASE {} FROM PUBLIC"), sql.Identifier(base))
+            # L'app ne crée aucune table, même temporaire : rien où poser un trigger.
+            executer(sql.SQL("REVOKE TEMPORARY ON DATABASE {} FROM PUBLIC, {}"), sql.Identifier(base), r)
             executer(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}"), sql.Identifier(base), r)
             executer(sql.SQL("GRANT USAGE ON SCHEMA public TO {}"), r)
             executer(sql.SQL("REVOKE CREATE ON SCHEMA public FROM {}"), r)

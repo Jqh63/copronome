@@ -20,9 +20,10 @@ class _Doc:
 
 def test_gere_tous_les_domaines_metier_et_les_comptes():
     syndic = _compte("syndic-np@example.org", Role.SYNDIC_NON_PRO)
-    for domaine in DOMAINES_GESTION - {"audit"}:
+    for domaine in DOMAINES_GESTION - {"audit", "historique"}:
         assert peut(syndic, ECRIRE, domaine), domaine
     assert peut(syndic, LIRE, "audit") and not peut(syndic, ECRIRE, "audit")
+    assert not peut(syndic, LIRE, "historique")  # il montre les documents réservés au CS
 
 
 def test_second_facteur_obligatoire():

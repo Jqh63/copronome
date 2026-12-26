@@ -7,9 +7,9 @@
 <h2>Accès ouverts</h2>
 <ul class="liste-courte">
   {% for a in affectations %}
-  <li><strong>{{ a.utilisateur.email }}</strong>
-    <span class="meta">{{ a.get_role_display }}{% if a.personne %} ({{ a.personne }}){% endif %} · {{ a.batiment|default:"Toute la copropriété" }} · {% if a.utilisateur.last_login %}dernière connexion le {{ a.utilisateur.last_login|date:"d/m/Y" }}{% else %}jamais connecté{% endif %}{% if a.eteinte %} · <strong>accès fermé : ne possède plus de lot</strong>{% endif %}</span>
-    {% if a.role in roles_geres %}<a class="bouton second" href="{% url 'membres:retirer' a.pk %}">Retirer cet accès<span class="lecteur-ecran"> à {{ a.utilisateur.email }} ({{ a.get_role_display }})</span></a>{% endif %}</li>
+  <li><strong>{{ a.utilisateur.email|default:a.utilisateur }}</strong>
+    <span class="meta">{{ a.get_role_display }}{% if a.personne %} ({{ a.personne }}){% endif %} · {{ a.batiment|default:"Toute la copropriété" }} · {% if a.role == 'agent' %}passe par le serveur, sans connexion{% elif a.utilisateur.last_login %}dernière connexion le {{ a.utilisateur.last_login|date:"d/m/Y" }}{% else %}jamais connecté{% endif %}{% if a.eteinte %} · <strong>accès fermé : ne possède plus de lot</strong>{% endif %}</span>
+    {% if a.role in roles_retirables %}<a class="bouton second" href="{% url 'membres:retirer' a.pk %}">Retirer cet accès<span class="lecteur-ecran"> à {{ a.utilisateur.email|default:a.utilisateur }} ({{ a.get_role_display }})</span></a>{% endif %}</li>
   {% empty %}
   <li>Aucun accès ouvert.</li>
   {% endfor %}

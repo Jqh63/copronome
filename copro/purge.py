@@ -32,6 +32,7 @@ from django.utils import timezone
 from acces.models import Affectation, Invitation, Role
 from audit.models import Action, journaliser
 from copro.models import Personne
+from historique.annulation import effacer as effacer_historique
 
 DUREE_ANS = 5
 
@@ -101,6 +102,7 @@ def _vider(compte):
     compte.is_active = False
     compte.set_unusable_password()
     compte.save()
+    effacer_historique("auth_user", compte.pk)
 
 
 @transaction.atomic
@@ -116,6 +118,8 @@ def effacer(personne, fin, aujourdhui):
     personne.notes = ""
     personne.efface_le = aujourdhui
     personne.save()
+    # Après l'enregistrement : il vient d'écrire le nom dans l'historique.
+    effacer_historique("copro_personne", personne.pk)
     # Journalisée après l'effacement : le journal, en ajout seul, ne doit
     # jamais recevoir le nom effacé.
     journaliser(
