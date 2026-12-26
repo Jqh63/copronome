@@ -15,6 +15,12 @@
   <li><strong>{{ e.cree_le|date:"d/m/Y H:i" }}</strong> — {{ e.get_type_display }}{% if e.nouveau_statut %} → {{ e.get_nouveau_statut_display }}{% endif %}{% if e.auteur and e.type != "creation" %} ({{ e.auteur.email }}){% endif %}{% if e.texte %}<br>{{ e.texte|linebreaksbr }}{% endif %}</li>
 {% endfor %}
 </ol>
+{% if modifiable and incident.publiable %}
+<h2>Montrer aux copropriétaires</h2>
+<p class="explication">{% if incident.titre_public %}Visible par{% else %}Pas encore visible. Une fois montré, il sera lu par{% endif %} les copropriétaires de {% if incident.batiment %}« {{ incident.batiment }} »{% else %}toute la copropriété{% endif %} : ce titre, le lieu, la date et où on en est. Jamais la description, la photo, le suivi ni la personne qui l'a signalé. À éviter si le problème est dans un logement.</p>
+<form method="post" action="{% url 'incidents:publication' incident.pk %}">{% csrf_token %}{{ publication.as_p }}<button type="submit">{% if incident.titre_public %}Changer le titre{% else %}Montrer aux copropriétaires{% endif %}</button></form>
+{% if incident.titre_public %}<form method="post" action="{% url 'incidents:publication' incident.pk %}">{% csrf_token %}<button type="submit" name="retirer" value="1" class="second">Ne plus montrer</button></form>{% endif %}
+{% endif %}
 <h2>Ajouter au suivi</h2>
 <form method="post" action="{% url 'incidents:ajouter_evenement' incident.pk %}">{% csrf_token %}{{ form.as_p }}<button type="submit">Ajouter</button></form>
 {% endblock %}

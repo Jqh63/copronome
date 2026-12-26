@@ -11,7 +11,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
-from copro.models import Batiment, Lot, PartieCommune
+from copro.models import UNE_LIGNE, Batiment, Lot, PartieCommune
 
 # Photo jointe au signalement (panel du 2026-12-19) : JPEG ou PNG seulement,
 # type détecté sur le contenu et métadonnées retirées comme pour les documents.
@@ -51,6 +51,12 @@ class Incident(models.Model):
     prestataire = models.CharField(max_length=200, blank=True)
     transmis_syndic_le = models.DateField(null=True, blank=True, editable=False)
     relance_prevue_le = models.DateField(null=True, blank=True, help_text="Date de relance")
+    # Ce que lisent les copropriétaires du bâtiment (panel du 2026-12-25) : un
+    # titre distinct, écrit par le conseil. Vide = non publié ; ni la description,
+    # ni la photo, ni l'auteur ne sortent jamais avec lui.
+    titre_public = models.CharField(
+        max_length=120, blank=True, default="", db_default="", validators=[UNE_LIGNE], editable=False
+    )
     signale_par = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+", editable=False
     )
@@ -66,6 +72,11 @@ class Incident(models.Model):
 
     def __str__(self):
         return self.titre
+
+    @property
+    def publiable(self):
+        """Un problème rattaché à un lot désigne un voisin : jamais publié."""
+        return self.lot_id is None
 
     def clean(self):
         # Le bâtiment se déduit de la localisation ; il doit lui être cohérent.
@@ -93,6 +104,8 @@ class Evenement(models.Model):
         TRANSMISSION = "transmission", "Transmission (syndic ou entreprise)"
         RELANCE = "relance", "Relance"
         REPONSE_SYNDIC = "reponse_syndic", "Réponse reçue"
+        PUBLICATION = "publication", "Montré aux copropriétaires"
+        RETRAIT = "retrait", "Retiré de la vue des copropriétaires"
 
     incident = models.ForeignKey(Incident, on_delete=models.PROTECT, related_name="evenements")
     type = models.CharField(max_length=20, choices=Type.choices)
@@ -121,6 +134,10 @@ class Evenement(models.Model):
         raise ValidationError("Journal en ajout seul : suppression refusée.")
 
 
+# Écrits par la création et par `publier`, jamais choisis dans le formulaire du suivi.
+TYPES_AUTOMATIQUES = {Evenement.Type.CREATION, Evenement.Type.PUBLICATION, Evenement.Type.RETRAIT}
+
+
 # Statut qu'impose chaque type d'événement (vide = inchangé).
 STATUT_IMPOSE = {Evenement.Type.TRANSMISSION: Statut.TRANSMIS}
 
@@ -145,6 +162,23 @@ def journaliser(incident, type, auteur, texte="", nouveau_statut=""):
     if champs:
         incident.save(update_fields=[*champs, "maj_le"])
     return evenement
+
+
+@transaction.atomic
+def publier(incident, titre_public, auteur):
+    """Montre le problème aux copropriétaires sous ce titre, ou le retire (titre
+    vide). Le suivi dit qui et quand, jamais le titre : il est en ajout seul, un
+    nom écrit par erreur n'en partirait plus. Faux si rien ne change.
+
+    L'incident est verrouillé par l'appelant."""
+    if titre_public and not incident.publiable:
+        raise ValidationError("Un problème rattaché à un lot ne se montre pas aux copropriétaires.")
+    if titre_public == incident.titre_public:
+        return False
+    incident.titre_public = titre_public
+    incident.save(update_fields=["titre_public", "maj_le"])
+    journaliser(incident, Evenement.Type.PUBLICATION if titre_public else Evenement.Type.RETRAIT, auteur)
+    return True
 
 
 class RecapHebdo(models.Model):

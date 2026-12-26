@@ -4,6 +4,12 @@
 {% block contenu %}
 <h1>Signaler un problème</h1>
 <p class="explication">Décrivez ce que vous avez constaté. Ceux qui gèrent la copropriété verront votre signalement et le suivront ; votre nom n'apparaît pas sur la fiche. Ne nommez personne.</p>
+{% if publies %}
+<section class="bloc" aria-labelledby="titre-publies">
+  <h2 id="titre-publies">Déjà signalé : inutile de le refaire</h2>
+  {% include "incidents/publies.html" %}
+</section>
+{% endif %}
 <form method="post" class="signalement" enctype="multipart/form-data">{% csrf_token %}
   {{ form.non_field_errors }}
   {% include "incidents/champ.html" with champ=form.titre %}

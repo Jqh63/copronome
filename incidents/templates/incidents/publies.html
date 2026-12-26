@@ -1,0 +1,7 @@
+<ul class="liste-courte">
+  {% for incident in publies %}
+  <li><strong>{{ incident.titre }}</strong>
+    <span class="meta">{{ incident.lieu }} · signalé le {{ incident.date|date:"j F Y" }}</span>
+    <span class="badges">{% include "incidents/statut.html" %}</span></li>
+  {% endfor %}
+</ul>

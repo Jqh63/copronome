@@ -1,8 +1,9 @@
 from django import forms
 
+from copro.models import UNE_LIGNE
 from documents.forms import valider_fichier
 from documents.metadonnees import sans_metadonnees
-from incidents.models import TYPES_PHOTO, Evenement, Incident, Statut
+from incidents.models import TYPES_AUTOMATIQUES, TYPES_PHOTO, Evenement, Incident, Statut
 
 
 class IncidentForm(forms.ModelForm):
@@ -117,7 +118,7 @@ class SignalementForm(IncidentForm):
 class EvenementForm(forms.Form):
     type = forms.ChoiceField(
         label="Que voulez-vous ajouter ?",
-        choices=[c for c in Evenement.Type.choices if c[0] != Evenement.Type.CREATION],
+        choices=[c for c in Evenement.Type.choices if c[0] not in TYPES_AUTOMATIQUES],
     )
     texte = forms.CharField(
         label="Texte",
@@ -139,3 +140,13 @@ class EvenementForm(forms.Form):
         if donnees.get("type") != Evenement.Type.STATUT and not donnees.get("texte"):
             self.add_error("texte", "Texte obligatoire.")
         return donnees
+
+
+class PublicationForm(forms.Form):
+    titre_public = forms.CharField(
+        label="Titre montré aux copropriétaires",
+        max_length=Incident._meta.get_field("titre_public").max_length,
+        validators=[UNE_LIGNE],
+        help_text="Le problème et l'endroit, par exemple « Panne d'éclairage dans le hall ». "
+        "Aucun nom, aucun numéro d'appartement.",
+    )

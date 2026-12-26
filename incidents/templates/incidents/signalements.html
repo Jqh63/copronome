@@ -2,7 +2,7 @@
 {% block titre %}Mes signalements — {{ nom_instance }}{% endblock %}
 {% block contenu %}
 <div class="titre-ligne"><h1>Mes signalements</h1><a class="bouton" href="{% url 'signalements:creer' %}">+ Signaler un problème</a></div>
-<p class="explication">Les problèmes que vous avez signalés, et où ils en sont. Vous seul et ceux qui gèrent la copropriété les voyez.</p>
+<p class="explication">Les problèmes que vous avez signalés, et où ils en sont. Vous seul et ceux qui gèrent la copropriété les voyez en entier.</p>
 {% if incidents %}
 <ul class="cartes">
   {% for incident in incidents %}
@@ -15,5 +15,10 @@
 </ul>
 {% else %}
 <p class="vide">Vous n'avez rien signalé pour l'instant.</p>
+{% endif %}
+{% if publies %}
+<h2>Déjà signalé dans la copropriété</h2>
+<p class="explication">Les problèmes que le conseil syndical montre aux copropriétaires de votre bâtiment, sans dire qui les a signalés.</p>
+{% include "incidents/publies.html" %}
 {% endif %}
 {% endblock %}

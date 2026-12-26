@@ -1,3 +1,3 @@
 {# Statut et priorité : symbole + texte, jamais la couleur seule. #}
 {% if incident.priorite == "urgente" %}<span class="badge b-urgent">! Priorité urgente</span>{% elif incident.priorite == "haute" %}<span class="badge b-haute">▲ Priorité haute</span>{% endif %}
-{% if incident.statut == "nouveau" %}<span class="badge b-nouveau">★ Nouveau</span>{% elif incident.statut == "transmis" %}<span class="badge b-transmis">➜ Transmis</span>{% elif incident.statut == "en_cours" %}<span class="badge b-transmis">… En cours</span>{% else %}<span class="badge b-resolu">✓ {{ incident.get_statut_display }}</span>{% endif %}
+{% include "incidents/statut.html" %}

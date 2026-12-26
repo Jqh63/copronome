@@ -7,6 +7,7 @@
 <p class="meta">{{ incident.batiment|default:"Toute la copropriété" }}{% if incident.partie_commune %} · {{ incident.partie_commune.nom }}{% endif %}</p>
 <p>{{ incident.description|linebreaksbr }}</p>
 {% if incident.photo %}<p class="photo-probleme"><a href="{% url 'signalements:photo' incident.pk %}"><img src="{% url 'signalements:photo' incident.pk %}" alt="Photo jointe au signalement (touchez pour l'agrandir)"></a></p>{% endif %}
+{% if incident.titre_public and incident.publiable %}<p class="explication">Le conseil syndical montre ce problème aux copropriétaires concernés sous le titre « {{ incident.titre_public }} », sans votre nom, votre texte ni votre photo.</p>{% endif %}
 <h2>Où en est-on ?</h2>
 <ol class="suivi">
   <li><strong>{{ incident.cree_le|date:"d/m/Y" }}</strong> — Signalé</li>

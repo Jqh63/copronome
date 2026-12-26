@@ -9,4 +9,5 @@ urlpatterns = [
     path("<int:pk>/", views.detail, name="detail"),
     path("<int:pk>/photo/", views.photo, name="photo"),
     path("<int:pk>/journal/", views.ajouter_evenement, name="ajouter_evenement"),
+    path("<int:pk>/publication/", views.publication, name="publication"),
 ]
