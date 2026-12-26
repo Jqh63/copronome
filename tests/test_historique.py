@@ -25,7 +25,7 @@ from historique.models import Ligne
 from historique.suivi import METIER, SANS_HISTORIQUE, poser, tables_suivies
 from incidents.models import Evenement, Incident, journaliser
 from tests.test_acces import _compte
-from tests.test_droits_base import _en_tant_que_app, droits  # noqa: F401 — fixture
+from tests.test_droits_base import ROLE, _en_tant_que_app, droits  # noqa: F401 — fixture
 
 pytestmark = [
     pytest.mark.django_db,
@@ -385,3 +385,37 @@ def test_matrice_role_historique(client, role):
     client.force_login(_compte(f"{role}@example.org", role))
     lu = client.get("/historique/").status_code
     assert (lu, client.post(f"/historique/{numero}/annuler/").status_code) == ATTENDU[role]
+
+
+# --- L'app ne fabrique ni n'efface d'historique (panel du 2026-12-26)
+
+
+@pytest.mark.parametrize("table", ["TEMP TABLE copro_personne", "TABLE public.fausse"])
+def test_l_app_ne_fabrique_pas_de_fausses_lignes(droits, table):  # noqa: F811
+    """Le trigger tourne sous le propriétaire : posé par l'app sur une table à
+    elle, il noterait des états inventés, qu'une annulation remettrait en place."""
+    avant = Ligne.objects.count()
+    with pytest.raises(DatabaseError, match="(?i)permission denied"):
+        _en_tant_que_app(f"CREATE {table} (id bigint, nom text)")
+    assert Ligne.objects.count() == avant
+
+
+def test_l_app_ne_pose_pas_le_trigger_meme_sur_une_table_a_elle(droits):  # noqa: F811
+    with connection.cursor() as c:
+        c.execute("CREATE TEMP TABLE copro_personne (id bigint, nom text)")
+        c.execute(f"ALTER TABLE pg_temp.copro_personne OWNER TO {ROLE}")
+    with pytest.raises(DatabaseError, match="permission denied for function"):
+        _en_tant_que_app(
+            "CREATE TRIGGER faux AFTER INSERT ON pg_temp.copro_personne"
+            " FOR EACH ROW EXECUTE FUNCTION historique_noter('{}', 'true')"
+        )
+
+
+def test_dater_un_effacement_ne_suffit_pas_a_vider_l_historique(droits):  # noqa: F811
+    personne = Personne.objects.create(nom="Vivante")
+    with pytest.raises(DatabaseError, match="son historique reste"):
+        _en_tant_que_app(
+            f"UPDATE copro_personne SET efface_le = now() WHERE id = {personne.pk};"  # noqa: S608
+            f" SELECT historique_effacer('copro_personne', {personne.pk})"
+        )
+    assert not Ligne.objects.filter(table_nom="copro_personne", effacee=True).exists()

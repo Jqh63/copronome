@@ -49,6 +49,10 @@ BEGIN
 END
 $$;
 
+-- Poser un trigger demande EXECUTE : sans ce retrait, l'app le poserait sur une
+-- table à elle et ferait noter des états inventés. Les triggers posés tournent toujours.
+REVOKE EXECUTE ON FUNCTION historique_noter() FROM PUBLIC;
+
 -- L'historique ne se réécrit pas, même par erreur du propriétaire.
 CREATE OR REPLACE FUNCTION historique_proteger() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
@@ -124,7 +128,8 @@ $$;
 
 -- L'effacement d'une personne vaut aussi pour son historique. La fonction ne sert
 -- qu'après l'effacement de la fiche ou du compte (copro.purge) : elle ne permet
--- pas de faire disparaître le passé d'une fiche vivante.
+-- pas de vider le passé d'une fiche encore remplie. Les lignes restent, datées et
+-- marquées « effacee » : l'effacement se voit.
 CREATE OR REPLACE FUNCTION historique_effacer(p_table text, p_id bigint) RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
@@ -132,7 +137,9 @@ DECLARE
 BEGIN
     IF NOT (
         p_table = 'copro_personne'
-            AND EXISTS (SELECT FROM copro_personne WHERE id = p_id AND efface_le IS NOT NULL)
+            AND EXISTS (SELECT FROM copro_personne WHERE id = p_id AND efface_le IS NOT NULL
+                AND nom = 'Personne effacée'
+                AND prenom || email || telephone || adresse_postale || notes = '')
         OR p_table = 'auth_user'
             AND EXISTS (SELECT FROM auth_user WHERE id = p_id AND username = 'compte-efface-' || p_id)
     ) THEN
