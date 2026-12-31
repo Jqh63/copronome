@@ -70,7 +70,7 @@ button, input[type="submit"], .bouton {
   min-height: 48px; padding: 0.6rem 1.25rem;
   border: 2px solid var(--prim); border-radius: 10px;
   background: var(--prim); color: #fff;
-  font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+  font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer;
 }
 button:hover, input[type="submit"]:hover, .bouton:hover { background: var(--prim-fonce); border-color: var(--prim-fonce); color: #fff; }
 button.second, .bouton.second { background: var(--carte); color: var(--prim); }
@@ -98,8 +98,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type=
 }
 input[type="checkbox"], input[type="radio"] { width: 1.4rem; height: 1.4rem; margin-right: 0.5rem; vertical-align: middle; accent-color: var(--prim); }
 input[type="file"] { padding: 0.5rem; }
-textarea { min-height: 8rem; }
+/* Environ 4 lignes au départ, puis la zone suit le texte saisi. */
+textarea { min-height: 8rem; field-sizing: content; resize: vertical; }
 input:focus, select:focus, textarea:focus { border-color: var(--prim); }
+/* Case à cocher seule : sur la ligne de son libellé, pas en dessous. */
+form p:has(> input[type="checkbox"]) > label { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0.5rem 0 0; }
 .helptext { display: block; margin-top: 0.35rem; color: var(--doux); }
 
 /* Signalement en deux temps : champs essentiels, puis « Plus de précisions » repliable */
@@ -112,6 +115,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--prim); }
 .avertissement { border-left: 6px solid var(--erreur-bord); background: var(--erreur-fond); color: var(--erreur); padding: 0.75rem 1rem; font-weight: 600; margin: 0 0 1rem; }
 details.plus { margin: 0 0 1.25rem; }
 details.plus > summary { display: flex; align-items: center; min-height: 48px; font-weight: 600; color: var(--prim); cursor: pointer; }
+details.plus > summary::before { content: "▸"; margin-right: 0.5rem; }
+details.plus[open] > summary::before { content: "▾"; }
 details.plus[open] > summary { margin-bottom: 0.75rem; }
 .errorlist { list-style: none; margin: 0 0 0.5rem; padding: 0.5rem 0.75rem; background: var(--erreur-fond); color: var(--erreur); border-left: 4px solid var(--erreur-bord); border-radius: 6px; font-weight: 600; }
 .errorlist li::before { content: "! "; }
@@ -183,8 +188,6 @@ td .bouton { margin: 0 0.5rem 0.5rem 0; }
 .fiche .meta { display: block; }
 .fiche details.plus { margin: 0; }
 .fiche .actions { margin-bottom: 1.25rem; }
-.fiche .plus > summary::before, .depot .plus > summary::before { content: "▸"; margin-right: 0.5rem; }
-.fiche .plus[open] > summary::before, .depot .plus[open] > summary::before { content: "▾"; }
 input[type="file"]::file-selector-button { margin-right: 0.75rem; padding: 0.35rem 0.75rem; border: 2px solid var(--prim); border-radius: 8px; background: var(--prim-clair); color: var(--prim); font: inherit; font-weight: 600; cursor: pointer; }
 .filtre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 1.25rem; }
 .filtre label { width: 100%; margin: 0; }
@@ -196,13 +199,20 @@ input[type="file"]::file-selector-button { margin-right: 0.75rem; padding: 0.35r
 .compte-page > h1 { order: -1; }
 .compte-page form a:not(.bouton) { display: inline-flex; align-items: center; min-height: 44px; }
 .compte-page label:has(input[type="checkbox"]), .compte-page input[type="checkbox"] + label { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; }
+.compte-page p:has(> input[type="radio"]) { display: flex; align-items: center; min-height: 44px; }
+.compte-page p:has(> input[type="radio"]) > input { flex-shrink: 0; }
+.compte-page p:has(> input[type="radio"]) > label { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+/* Rubriques du second facteur : allauth met chaque action dans une puce. */
+.compte-page section ul { display: flex; flex-wrap: wrap; gap: 0.75rem; padding: 0; list-style: none; }
 .sous-menu ul { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; list-style: none; }
 .sous-menu a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border: 2px solid var(--trait); border-radius: 999px; text-decoration: none; }
 .sous-menu a[aria-current] { border-color: var(--prim); background: var(--prim-clair); font-weight: 700; }
 
 /* Page Aide : sommaire en liens tactiles, définitions du lexique aérées */
 .sommaire ul { list-style: none; padding: 0; margin: 0 0 1.5rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
-.sommaire a, main ol a, main p a { display: inline-flex; align-items: center; min-height: 44px; }
+.sommaire a { display: inline-flex; align-items: center; min-height: 44px; }
+/* Lien dans une phrase : zone tactile agrandie sans écarter les lignes. */
+main ol a:not(.bouton), main p a:not(.bouton) { padding-block: 0.6rem; }
 h2[id], dt[id] { scroll-margin-top: 1rem; }
 
 /* Accueil : tuiles (rubriques autorisées) et listes « à suivre » */
@@ -233,14 +243,15 @@ h2[id], dt[id] { scroll-margin-top: 1rem; }
 .liste-courte li:first-child { border-top: none; }
 .liste-courte a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
 .liste-courte .meta { display: block; }
+.liste-courte .meta + .bouton { margin-top: 0.75rem; }
 
 /* Bouton sous un formulaire (« Annuler », « Exporter ») : pas collé au bouton d'envoi. */
 form + form, form + p { margin-top: 0.75rem; }
 /* Pages d'allauth : ses boutons voisins n'ont pas de conteneur .actions. */
-.compte-page button:has(+ button) { margin-right: 0.5rem; }
-.compte-page button + button { margin-top: 0.75rem; }
+.compte-page :is(button, .bouton):has(+ :is(button, .bouton)) { margin-right: 0.5rem; }
+.compte-page :is(button, .bouton) + :is(button, .bouton) { margin-top: 0.75rem; }
 /* Dans une colonne flexible, un <hr> se réduit à un point. */
-.compte-page hr { width: 100%; }
+.compte-page hr { width: 100%; margin: 1.5rem 0; }
 
 /* Pied de page */
 .pied { max-width: 64rem; margin: 0 auto; padding: 1rem 1rem 2rem; }
@@ -274,8 +285,12 @@ form + form, form + p { margin-top: 0.75rem; }
   .tuiles { grid-template-columns: 1fr; }
   /* Au doigt, sur 320 px : boîtes et boutons empilés pas collés (Yann, 2026-12-20). */
   .tuiles, .cartes, .actions { gap: 1.25rem; }
-  form + p, .compte-page button + button { margin-top: 1.25rem; }
-  .compte-page button:has(+ button) { margin-right: 0; }
+  form + p, .compte-page :is(button, .bouton) + :is(button, .bouton) { margin-top: 1.25rem; }
+  .compte-page :is(button, .bouton):has(+ :is(button, .bouton)) { margin-right: 0; }
+  .compte-page section ul { gap: 1.25rem; }
+  .compte-page section li { width: 100%; }
+  /* Boutons empilés : même largeur, qu'ils soient lien ou bouton. */
+  .compte-page .bouton, main > .actions > *, form > .actions > *, form + p > .bouton { width: 100%; }
   .compte { row-gap: 1rem; }
 }
 

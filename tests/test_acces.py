@@ -217,7 +217,7 @@ def test_boutons_voisins_espaces(client):
     css = (settings.BASE_DIR / "copronome/static/copronome.css").read_text()
     base, telephone = css.split("@media (max-width: 40rem) {")
     for regles in (base, telephone):
-        assert re.search(r"\.compte-page button \+ button \{ margin-top: [\d.]+rem; \}", regles)
+        assert re.search(r"\.compte-page [^{+]*\+ [^{+]*\{ margin-top: [\d.]+rem; \}", regles)
         assert re.search(r"form \+ p\b[^{]*\{ margin-top: [\d.]+rem; \}", regles)
 
 
