@@ -11,6 +11,7 @@ import time
 
 import pytest
 from allauth.mfa.models import Authenticator
+from django.conf import settings
 from django.core.management import call_command
 
 from acces.models import Invitation, Role
@@ -90,6 +91,7 @@ def test_invitation_totp_incident_puis_reconnexion(page):
     page.wait_for_url(lambda url: "/compte/" not in url)
     page.goto("/incidents/")
     assert page.get_by_text("Fuite en cave — essai navigateur").is_visible()
+    assert 29.9 < _jours_de_session(page) <= 30
 
     actions = set(JournalAudit.objects.values_list("action", flat=True))
     assert {
@@ -99,6 +101,12 @@ def test_invitation_totp_incident_puis_reconnexion(page):
         Action.CONNEXION,
         Action.DECONNEXION,
     } <= actions
+
+
+def _jours_de_session(page):
+    """Durée du cookie de session gardé par le navigateur, en jours."""
+    (cookie,) = [c for c in page.context.cookies() if c["name"] == settings.SESSION_COOKIE_NAME]
+    return (cookie["expires"] - time.time()) / 86400
 
 
 def _authentificateur_virtuel(page):
@@ -145,6 +153,7 @@ def test_invitation_passkey_puis_connexion_par_cle(page):
     page.wait_for_url(lambda url: "/compte/" not in url)
     page.goto("/incidents/")
     assert page.get_by_text("Porte de garage — essai passkey").is_visible()
+    assert 29.9 < _jours_de_session(page) <= 30
 
     connexions = JournalAudit.objects.filter(action=Action.CONNEXION).count()
     assert connexions >= 2, "création du compte puis connexion par clé"

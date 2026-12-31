@@ -48,7 +48,9 @@ def test_nom_et_commune_dans_les_pages(client):
     Affectation.objects.create(utilisateur=compte, role=Role.COPROPRIETAIRE)
     client.force_login(compte)
     corps = client.get("/").content.decode()
-    assert "DEMO-0001" in corps and "99999" in corps
+    assert "DEMO-0001" in corps
+    # Le code INSEE, à côté de la commune, passait pour un code postal faux.
+    assert "<dt>Commune</dt><dd>Exempleville</dd>" in corps and "99999" not in corps
 
 
 def test_expediteur_porte_le_nom_de_la_copropriete(settings):

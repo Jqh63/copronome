@@ -55,7 +55,7 @@
 <h2>La copropriété</h2>
 <dl class="identite">
   {% if copropriete.adresse %}<dt>Adresse</dt><dd>{{ copropriete.adresse|linebreaksbr }}</dd>{% endif %}
-  <dt>Commune</dt><dd>{{ copropriete.commune }} ({{ copropriete.code_insee }})</dd>
+  <dt>Commune</dt><dd>{{ copropriete.commune }}</dd>
   <dt>N° d'immatriculation</dt><dd>{{ copropriete.immatriculation|default:"non renseigné" }}</dd>
 </dl>
 {% endif %}
