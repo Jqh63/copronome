@@ -1,8 +1,15 @@
+from allauth.account.forms import LoginForm
 from django import forms
 from django.contrib.auth.password_validation import validate_password
 
 from acces.models import Role
 from copro.models import Batiment, Detention, Personne
+
+
+class ConnexionForm(LoginForm):
+    remember = forms.BooleanField(
+        label="Rester connecté 30 jours sur cet appareil", required=False, initial=True
+    )
 
 
 class InvitationForm(forms.Form):

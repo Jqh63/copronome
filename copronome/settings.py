@@ -161,6 +161,7 @@ LOGIN_REDIRECT_URL = "/"
 
 # Comptes : connexion par mail, inscription libre fermée (invitations).
 ACCOUNT_ADAPTER = "acces.adapter.AdaptateurCompte"
+ACCOUNT_FORMS = {"login": "acces.forms.ConnexionForm"}
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
@@ -225,8 +226,10 @@ MEDIA_ROOT = Path(env("MEDIA_ROOT", BASE_DIR / "media"))
 DOCUMENT_TAILLE_MAX = int(env("DOCUMENT_TAILLE_MAX_MO", "20")) * 1024 * 1024
 DOCUMENTS_QUOTA = int(env("DOCUMENTS_QUOTA_MO", "2048")) * 1024 * 1024
 
-# Sessions bornées : 14 jours, cookie inaccessible au JavaScript.
-SESSION_COOKIE_AGE = 14 * 24 * 3600
+# Sessions bornées : 30 jours par appareil, clé d'accès comprise ; case décochée
+# à la connexion : jusqu'à la fermeture du navigateur (acces.forms.ConnexionForm,
+# dont le libellé annonce cette durée). Cookie inaccessible au JavaScript.
+SESSION_COOKIE_AGE = 30 * 24 * 3600
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
