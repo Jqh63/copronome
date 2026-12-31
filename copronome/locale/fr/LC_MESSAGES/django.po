@@ -1,0 +1,239 @@
+# Vocabulaire unique des pages de compte : remplace celui d'allauth et de Django
+# (« clé d'accès », « codes de secours », « adresse mail » partout).
+# Après modification : msgfmt -o django.mo django.po (le banc compare les deux).
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: fr\n"
+"Plural-Forms: nplurals=2; plural=n > 1;\n"
+
+#, python-format
+msgid "<strong>Note:</strong> you can still <a href=\"%(email_url)s\">change your email address</a>."
+msgstr "<strong>Remarque :</strong> vous pouvez toujours <a href=\"%(email_url)s\">changer votre adresse mail</a>."
+
+msgid "A new security key has been added."
+msgstr "Une nouvelle clé d'accès a été ajoutée."
+
+msgid "A new set of Two-Factor Authentication recovery codes has been generated."
+msgstr "Un nouveau jeu de codes de secours pour l'authentification à deux facteurs a été généré."
+
+msgid "A new set of recovery codes has been generated."
+msgstr "Un nouveau jeu de codes de secours a été généré."
+
+msgid "A security key has been removed."
+msgstr "Une clé d'accès a été retirée."
+
+msgid "A user is already registered with this email address."
+msgstr "Un autre utilisateur utilise déjà cette adresse mail."
+
+msgid "Add Email"
+msgstr "Ajouter une adresse"
+
+msgid "Add Email Address"
+msgstr "Ajouter une adresse mail"
+
+msgid "Add Security Key"
+msgstr "Ajouter une clé d'accès"
+
+msgid "An account already exists with this email address. Please sign in to that account first, then connect your %s account."
+msgstr "Un compte existe déjà avec cette adresse mail. Merci de vous connecter au préalable avec ce compte, et ensuite connecter votre compte %s."
+
+msgid "Are you sure you want to remove this security key?"
+msgstr "Êtes-vous sûr de vouloir supprimer cette clé d'accès ?"
+
+msgid "Confirm Email Address"
+msgstr "Confirmer l'adresse mail"
+
+msgid "Create Passkey"
+msgstr "Créer une clé d'accès"
+
+msgid "Do you really want to remove the selected email address?"
+msgstr "Voulez-vous vraiment retirer cette adresse mail ?"
+
+msgid "Edit Security Key"
+msgstr "Modifier la clé d'accès"
+
+msgid "Email"
+msgstr "Adresse mail"
+
+msgid "Email Address"
+msgstr "Adresse mail"
+
+msgid "Email Addresses"
+msgstr "Adresses mail"
+
+msgid "Email address"
+msgstr "Adresse mail"
+
+#, python-format
+msgid "Email address %(deleted_email)s has been removed from your account."
+msgstr "L'adresse mail %(deleted_email)s a été retirée de votre compte."
+
+msgid "Email address confirmation"
+msgstr "Confirmation d'adresse mail"
+
+msgid "Forgotten your password? Enter your email address below, and we'll send you an email allowing you to reset it."
+msgstr "Mot de passe oublié ? Indiquez votre adresse mail ci-dessous et nous vous enverrons un e-mail pour le réinitialiser."
+
+msgid "I have saved my recovery codes"
+msgstr "J'ai sauvegardé mes codes de secours"
+
+msgid "Mark selected email addresses as verified"
+msgstr "Marquer les adresses mail sélectionnées comme vérifiées"
+
+msgid "New Recovery Codes Generated"
+msgstr "Nouveaux codes de secours générés"
+
+msgid "No recovery codes set up."
+msgstr "Aucun code de secours défini."
+
+msgid "No security keys have been added."
+msgstr "Aucune clé d'accès n'a été ajoutée."
+
+msgid "Passkey"
+msgstr "Clé d'accès, remplace le mot de passe"
+
+msgid "Passkey Sign Up"
+msgstr "Création de compte avec clé d'accès"
+
+msgid "Please Confirm Your Email Address"
+msgstr "Confirmez votre adresse mail"
+
+#, python-format
+msgid "Please confirm that <a href=\"mailto:%(email)s\">%(email)s</a> is an email address for user %(user_display)s."
+msgstr "Merci de confirmer que <a href=\"mailto:%(email)s\">%(email)s</a> est l'adresse mail de %(user_display)s."
+
+msgid "Primary email address set."
+msgstr "Adresse mail principale enregistrée."
+
+msgid "Recovery Codes"
+msgstr "Codes de secours"
+
+msgid "Recovery codes"
+msgstr "Codes de secours"
+
+msgid "Remove Security Key"
+msgstr "Enlever une clé d'accès"
+
+#, python-format
+msgid "Removed email address %(email)s."
+msgstr "Adresse mail %(email)s retirée."
+
+msgid "Security Key Added"
+msgstr "Clé d'accès ajoutée"
+
+msgid "Security Key Removed"
+msgstr "Clé d'accès retirée"
+
+msgid "Security Keys"
+msgstr "Clés d'accès"
+
+msgid "Security key"
+msgstr "Clé d'accès, en plus du mot de passe"
+
+msgid "Security key added."
+msgstr "Clé d'accès ajoutée."
+
+msgid "Security key removed."
+msgstr "Clé d'accès enlevée."
+
+msgid "Send me a sign-in code"
+msgstr "Recevoir un code par mail"
+
+msgid "The email address and/or password you specified are not correct."
+msgstr "L’adresse mail ou le mot de passe sont incorrects."
+
+msgid "The email address is not assigned to any user account."
+msgstr "Cette adresse mail n'est pas associée à un compte utilisateur."
+
+msgid "The following email addresses are associated with your account:"
+msgstr "Les adresses mail suivantes sont associées à votre compte :"
+
+#, python-format
+msgid "There is %(unused_count)s out of %(total_count)s recovery codes available."
+msgid_plural "There are %(unused_count)s out of %(total_count)s recovery codes available."
+msgstr[0] "Il y a %(unused_count)s code de secours disponible sur %(total_count)s."
+msgstr[1] "Il y a %(unused_count)s codes de secours disponibles sur %(total_count)s."
+
+msgid "This email address is already associated with this account."
+msgstr "L'adresse mail est déjà associée à votre compte."
+
+#, python-format
+msgid "This email confirmation link expired or is invalid. Please <a href=\"%(email_url)s\">issue a new email confirmation request</a>."
+msgstr "Ce lien de confirmation d'adresse mail a expiré ou n'est pas valide. Veuillez lancer <a href=\"%(email_url)s\">une nouvelle demande de confirmation</a>."
+
+msgid "This key does not indicate whether it is a passkey."
+msgstr "Cette clé n'indique pas si elle remplace le mot de passe."
+
+msgid "Use a different email address"
+msgstr "Utiliser une adresse mail différente"
+
+msgid "Use a security key"
+msgstr "Utiliser ma clé d'accès"
+
+msgid "Use authenticator app or code"
+msgstr "Utiliser l'application d'authentification ou un code de secours"
+
+msgid "Use your password"
+msgstr "Utiliser mon mot de passe"
+
+msgid "Verify Your Email Address"
+msgstr "Vérifiez votre adresse mail"
+
+msgid "View your email address"
+msgstr "Voir votre adresse mail"
+
+msgid "You are about to create a passkey for your account. As you can add additional keys later on, you can use a descriptive name to tell the keys apart."
+msgstr "Vous allez créer une clé d'accès pour votre compte. Étant donne que vous pourrez en ajouter d'autres plus tard, vous pouvez utiliser un nom descriptif pour différencier les clés."
+
+msgid "You are about to generate a new set of recovery codes for your account."
+msgstr "Vous êtes sur le point de générer un nouveau jeu de codes de secours pour votre compte."
+
+msgid "You cannot activate two-factor authentication until you have verified your email address."
+msgstr "Vous ne pouvez pas activer l'authentification à deux facteurs tant que vous n'avez pas vérifié votre adresse mail."
+
+msgid "You cannot add an email address to an account protected by two-factor authentication."
+msgstr "Vous ne pouvez pas ajouter une adresse mail à un compte protégé par l'authentification à deux facteurs."
+
+#, python-format
+msgid "You cannot add more than %d email addresses."
+msgstr "Vous ne pouvez pas ajouter plus de %d adresses mail."
+
+msgid "You cannot generate recovery codes without having two-factor authentication enabled."
+msgstr "Vous ne pouvez pas générer de codes de secours sans avoir activé l'authentification à deux facteurs."
+
+#, python-format
+msgid "You cannot remove your primary email address (%(email)s)."
+msgstr "Vous ne pouvez pas retirer votre adresse mail principale (%(email)s)."
+
+msgid "You cannot remove your primary email address."
+msgstr "Vous ne pouvez pas retirer votre adresse mail principale."
+
+msgid "You currently do not have any email address set up. You should really add an email address so you can receive notifications, reset your password, etc."
+msgstr "Vous n'avez aucune adresse mail associée à votre compte. Vous devriez ajouter une adresse mail pour pouvoir recevoir des notifications, réinitialiser votre mot de passe, etc."
+
+#, python-format
+msgid "You have added %(count)s security key."
+msgid_plural "You have added %(count)s security keys."
+msgstr[0] "Vous avez ajouté %(count)s clé d'accès."
+msgstr[1] "Vous avez ajouté %(count)s clés d'accès."
+
+msgid "Your account has no verified email address."
+msgstr "Vous devez d'abord associer une adresse mail à votre compte."
+
+msgid "Your email address is still pending verification."
+msgstr "Votre adresse mail est toujours en attente de vérification."
+
+#, python-format
+msgid "Your email has been changed from %(from_email)s to %(to_email)s."
+msgstr "Votre adresse mail a été modifiée de %(from_email)s à %(to_email)s."
+
+msgid "Your primary email address must be verified."
+msgstr "Votre adresse mail principale doit être vérifiée."
+
+msgid "email address"
+msgstr "adresse mail"
+
+msgid "email addresses"
+msgstr "adresses mail"
