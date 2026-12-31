@@ -1,12 +1,13 @@
 from django.contrib import messages
 from django.db import transaction
+from django.db.models import BooleanField, ExpressionWrapper, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from acces.droits import ECRIRE, LIRE, batiments_visibles, exige, peut, verifier
 from incidents.forms import EvenementForm, IncidentForm, PublicationForm
-from incidents.models import Evenement, Incident, journaliser, publier
+from incidents.models import Evenement, Incident, Statut, journaliser, publier
 from incidents.notifications import prevenir_nouveau
 
 
@@ -24,6 +25,9 @@ def liste(request):
     statut = request.GET.get("statut")
     if statut:
         incidents = incidents.filter(statut=statut)
+    # Les problèmes réglés passent sous ceux qui attendent.
+    regle = ExpressionWrapper(Q(statut__in=[Statut.RESOLU, Statut.CLOS]), output_field=BooleanField())
+    incidents = incidents.order_by(regle, "-cree_le")
     return render(request, "incidents/liste.html", {"incidents": incidents, "statut": statut})
 
 

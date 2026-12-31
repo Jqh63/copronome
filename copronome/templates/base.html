@@ -18,7 +18,7 @@
         {% block deconnexion %}<form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit" class="second">Se déconnecter</button></form>{% endblock %}
       </div>
       {% else %}
-      <div class="compte"><a href="{% url 'aide' %}"{% if request.path == "/aide/" %} aria-current="page"{% endif %}>Aide</a><a class="bouton" href="{% url 'account_login' %}">Se connecter</a></div>
+      <div class="compte"><a href="{% url 'aide' %}"{% if request.path == "/aide/" %} aria-current="page"{% endif %}>Aide</a>{% block connexion %}<a class="bouton" href="{% url 'account_login' %}">Se connecter</a>{% endblock %}</div>
       {% endif %}
     </div>
     {% if user.is_authenticated %}

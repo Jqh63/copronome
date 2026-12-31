@@ -5,6 +5,8 @@
 {% block tete %}{% block extra_head %}{% endblock extra_head %}{% endblock tete %}
 {# Sur la page de déconnexion, un seul bouton « Se déconnecter » : celui de la page. #}
 {% block deconnexion %}{% if request.resolver_match.url_name != "account_logout" %}{{ block.super }}{% endif %}{% endblock deconnexion %}
+{# Pendant la connexion, un seul bouton pour se connecter : celui du formulaire. #}
+{% block connexion %}{% if request.resolver_match.url_name != "account_login" and request.resolver_match.url_name != "mfa_authenticate" %}{{ block.super }}{% endif %}{% endblock connexion %}
 {% block retour %}<a class="retour" href="{% url 'accueil' %}">← Retour à l'accueil</a>{% endblock retour %}
 {% block contenu %}
 {% block body %}

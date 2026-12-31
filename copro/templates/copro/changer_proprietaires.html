@@ -5,7 +5,6 @@
 <h1>Lot {{ lot.numero }} : nouveaux propriétaires</h1>
 <p class="explication">Pour une vente, une donation ou une succession. Les propriétaires actuels le restent jusqu'à la veille, puis passent dans l'historique.</p>
 <p>Aujourd'hui : {% for d in actuels %}<strong>{{ d.personne }}</strong>{% if not forloop.last %}, {% endif %}{% empty %}<strong>inconnu</strong>{% endfor %}.</p>
-{% if changement %}<p><a class="bouton second" href="{% url 'proprietaires:annuler' lot.pk %}">Annuler le dernier changement</a></p>{% endif %}
 <p>La personne n'est pas dans la liste ? <a href="{% url 'proprietaires:ajouter_personne' %}">Ajoutez-la d'abord</a>.</p>
 <form method="post">{% csrf_token %}{{ titulaires.management_form }}
   {{ form.non_field_errors }}{{ titulaires.non_form_errors }}
@@ -19,4 +18,8 @@
   <button type="submit">Enregistrer</button>
 </form>
 <p><a class="bouton second" href="{% url 'proprietaires:liste' %}">Abandonner</a></p>
+{% if changement %}
+<h2>Une erreur dans le changement précédent ?</h2>
+<p><a class="bouton second" href="{% url 'proprietaires:annuler' lot.pk %}">Annuler le dernier changement</a></p>
+{% endif %}
 {% endblock %}

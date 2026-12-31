@@ -130,7 +130,8 @@ class EvenementForm(forms.Form):
         label="Nouveau statut",
         choices=[("", "—"), *Statut.choices],
         required=False,
-        help_text="Seulement pour « Changement de statut ».",
+        help_text="Facultatif. Problème réglé ? Choisissez « Résolu » et dites en un mot, "
+        "dans « Texte », ce qui a été fait.",
     )
 
     def clean(self):

@@ -14,17 +14,14 @@ EXPLICATIONS_COMPTE = {
     "account_login": "Saisissez l'adresse mail et le mot de passe choisis à la création de votre compte. "
     "Si vous avez enregistré une clé d'accès, le bouton du bas suffit.",
     "account_logout": "Pensez à vous déconnecter sur un ordinateur partagé.",
-    "account_reset_password": "Indiquez votre adresse mail : vous recevrez un lien pour choisir "
-    "un nouveau mot de passe.",
     "account_email": "L'adresse mail qui sert à vous connecter et à recevoir les rappels.",
     "account_change_password": "Choisissez un nouveau mot de passe ; il faudra ensuite vous reconnecter.",
-    "account_reauthenticate": "Par sécurité, confirmez votre mot de passe avant de continuer.",
     "mfa_index": "Pour protéger les données de la copropriété, un second facteur est demandé en plus "
     "du mot de passe. Le plus simple : une clé d'accès sur votre téléphone (« Ajouter »). "
     "Sinon, une application d'authentification (« Activer »).",
     "mfa_authenticate": "Ouvrez votre application d'authentification et saisissez le code à 6 chiffres "
-    "affiché pour Copronome, ou utilisez votre clé d'accès.",
-    "mfa_reauthenticate": "Par sécurité, confirmez votre second facteur avant de continuer.",
+    "affiché pour Copronome, ou utilisez votre clé d'accès. "
+    "Téléphone perdu ? Saisissez à la place un de vos codes de secours.",
     "mfa_activate_totp": "Dans votre application d'authentification, ajoutez un compte en scannant "
     "le code ci-dessous (ou en recopiant la clé), puis saisissez le code à 6 chiffres qu'elle affiche.",
     "mfa_add_webauthn": "Donnez un nom à cette clé (par exemple « Mon téléphone »), puis suivez "
