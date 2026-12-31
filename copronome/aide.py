@@ -7,6 +7,8 @@ dont on ne recopie pas les gabarits.
 from django import template
 from django.utils.html import format_html
 
+from acces.droits import en_vigueur
+
 register = template.Library()
 
 
@@ -36,3 +38,18 @@ def explication_compte(context):
     correspondance = getattr(context.get("request"), "resolver_match", None)
     texte = EXPLICATIONS_COMPTE.get(getattr(correspondance, "url_name", None))
     return format_html('<p class="explication">{}</p>', texte) if texte else ""
+
+
+@register.simple_tag
+def mes_roles(utilisateur):
+    """« Vous êtes : … », les rôles en vigueur de la personne connectée, et d'elle seule."""
+    roles = [
+        a.get_role_display() + (f" ({a.batiment})" if a.batiment else "")
+        for a in utilisateur.affectations.select_related("batiment").order_by("cree_le", "pk")
+        if en_vigueur(a)
+    ]
+    return (
+        format_html('<p class="mes-roles">Vous êtes : <strong>{}</strong></p>', ", ".join(roles))
+        if roles
+        else ""
+    )

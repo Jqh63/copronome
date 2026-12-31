@@ -22,6 +22,7 @@
 {# L'explication précède le contenu dans le code ; la feuille de style remonte le titre d'allauth au-dessus d'elle. #}
 <div class="compte-page">
 {% explication_compte %}
+{% if user.is_authenticated and request.resolver_match.url_name == "account_email" %}{% mes_roles user %}{% endif %}
 {% block content %}{% endblock content %}
 </div>
 {% endblock body %}
