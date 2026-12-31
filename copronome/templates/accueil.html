@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% load aide %}
 {% block contenu %}
 {% if user.is_authenticated %}
 <h1>Bonjour</h1>
+{% mes_roles user %}
 <p class="intro">{{ nom_instance }} — que voulez-vous faire ?</p>
 {% if tuiles %}
 <ul class="tuiles">
