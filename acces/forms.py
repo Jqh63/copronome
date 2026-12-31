@@ -8,7 +8,7 @@ from copro.models import Batiment, Detention, Personne
 
 class ConnexionForm(LoginForm):
     remember = forms.BooleanField(
-        label="Rester connecté 30 jours sur cet appareil", required=False, initial=True
+        label="Rester connecté 30 jours sur cet appareil", label_suffix="", required=False, initial=True
     )
 
 
