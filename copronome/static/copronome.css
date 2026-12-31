@@ -239,6 +239,8 @@ form + form, form + p { margin-top: 0.75rem; }
 /* Pages d'allauth : ses boutons voisins n'ont pas de conteneur .actions. */
 .compte-page button:has(+ button) { margin-right: 0.5rem; }
 .compte-page button + button { margin-top: 0.75rem; }
+/* Dans une colonne flexible, un <hr> se réduit à un point. */
+.compte-page hr { width: 100%; }
 
 /* Pied de page */
 .pied { max-width: 64rem; margin: 0 auto; padding: 1rem 1rem 2rem; }
