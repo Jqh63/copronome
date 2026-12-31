@@ -234,8 +234,13 @@ h2[id], dt[id] { scroll-margin-top: 1rem; }
 .liste-courte a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
 .liste-courte .meta { display: block; }
 
+/* Bouton sous un formulaire (« Annuler », « Exporter ») : pas collé au bouton d'envoi. */
+form + form, form + p { margin-top: 0.75rem; }
+/* Pages d'allauth : ses boutons voisins n'ont pas de conteneur .actions. */
+.compte-page button:has(+ button) { margin-right: 0.5rem; }
+.compte-page button + button { margin-top: 0.75rem; }
+
 /* Pied de page */
-form + form { margin-top: 0.75rem; }
 .pied { max-width: 64rem; margin: 0 auto; padding: 1rem 1rem 2rem; }
 .pied a { display: inline-flex; align-items: center; min-height: 48px; margin-right: 1.25rem; }
 
@@ -267,6 +272,8 @@ form + form { margin-top: 0.75rem; }
   .tuiles { grid-template-columns: 1fr; }
   /* Au doigt, sur 320 px : boîtes et boutons empilés pas collés (Yann, 2026-12-20). */
   .tuiles, .cartes, .actions { gap: 1.25rem; }
+  form + p, .compte-page button + button { margin-top: 1.25rem; }
+  .compte-page button:has(+ button) { margin-right: 0; }
   .compte { row-gap: 1rem; }
 }
 
