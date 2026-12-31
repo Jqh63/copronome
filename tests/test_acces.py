@@ -1,10 +1,12 @@
 """Banc des droits (ADR, § 4) : toute route est contrôlée, chaque rôle voit
 ce que la table prévoit, et un compte sans second facteur ne passe nulle part."""
 
+import re
 from datetime import timedelta
 
 import pytest
 from allauth.mfa.models import Authenticator
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.management import CommandError, call_command
@@ -205,6 +207,18 @@ def test_connexion_garde_formulaire_et_cle_d_acces(client):
 def test_pages_allauth_chargent_la_feuille_de_style(client):
     """Le gabarit allauth copié chargeait la page sans copronome.css."""
     assert "copronome.css" in client.get("/compte/login/").content.decode()
+
+
+def test_boutons_voisins_espaces(client):
+    """Second facteur sur téléphone : « Utilisez une clé secrète » et « Annuler »
+    se touchaient (Yann, 2026-12-31). Allauth n'a pas de conteneur .actions, et
+    un « Annuler » placé sous un formulaire n'avait aucune marge."""
+    assert 'class="compte-page"' in client.get("/compte/login/").content.decode()
+    css = (settings.BASE_DIR / "copronome/static/copronome.css").read_text()
+    base, telephone = css.split("@media (max-width: 40rem) {")
+    for regles in (base, telephone):
+        assert re.search(r"\.compte-page button \+ button \{ margin-top: [\d.]+rem; \}", regles)
+        assert re.search(r"form \+ p\b[^{]*\{ margin-top: [\d.]+rem; \}", regles)
 
 
 def test_reinitialisation_pour_adresse_inconnue_n_envoie_rien(client):
