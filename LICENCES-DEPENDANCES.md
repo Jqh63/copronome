@@ -13,11 +13,11 @@ Inventaire de ce que l'image de Copronome embarque, tenu à jour avec `requireme
 | cffi | 2.1.1 | MIT-0 | |
 | cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | au choix |
 | django | 5.2.20 | BSD-3-Clause | |
-| django-allauth | 65.23.2 | MIT | |
+| django-allauth | 65.23.4 | MIT | |
 | fido2 | 2.2.1 | BSD-2-Clause | `fido2/hid/*` sous Apache-2.0, `public_suffix_list.dat` sous MPL-2.0 (fichiers du paquet) |
 | gunicorn | 27.0.1 | MIT | relevé sur PyPI (absent du venv de développement) |
-| psycopg | 3.3.10 | LGPL-3.0-only | bibliothèque utilisée sans modification |
-| psycopg-binary | 3.3.10 | LGPL-3.0-only | embarque libpq et ses bibliothèques (OpenSSL, Kerberos, OpenLDAP, Cyrus SASL), chacune sous sa licence : **à inventorier** avant une vente |
+| psycopg | 3.3.11 | LGPL-3.0-only | bibliothèque utilisée sans modification |
+| psycopg-binary | 3.3.11 | LGPL-3.0-only | embarque libpq et ses bibliothèques (OpenSSL, Kerberos, OpenLDAP, Cyrus SASL), chacune sous sa licence : **à inventorier** avant une vente |
 | pycparser | 3.12 | BSD-3-Clause | |
 | qrcode | 8.2 | BSD (texte du paquet) | classificateur PyPI « Other/Proprietary License » aussi déclaré : **à vérifier** |
 | sqlparse | 0.6.1 | BSD-3-Clause | |
